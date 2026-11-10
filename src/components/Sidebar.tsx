@@ -24,11 +24,6 @@ const nav = [
   { href: '/pendientes',  icon: '📌', label: 'Pendientes'     },
 ]
 
-const navRestringido = [
-  { href: '/personal',    icon: '🗂️', label: 'Bitácora de Personal' },
-  { href: '/solicitudes', icon: '📝', label: 'Solicitudes de Permiso' },
-]
-
 export default function Sidebar() {
   const pathname = usePathname()
   const router = useRouter()
@@ -62,8 +57,7 @@ export default function Sidebar() {
   }, [supabase, router])
 
   // --- Cierre automático por inactividad ---
-  // Solo corre si hay sesión iniciada. Los operadores que entran sin
-  // cuenta (a firmar o a pedir permiso) nunca son afectados.
+  // Solo corre si hay sesión iniciada.
   useEffect(() => {
     if (!usuario) return
 
@@ -122,8 +116,6 @@ export default function Sidebar() {
     reiniciarRef.current()
   }
 
-  const solicitudActiva = pathname === '/solicitud-permiso'
-
   // Solo se muestran los botones que esta persona realmente puede abrir
   const navVisible = admin ? nav : nav.filter((i) => esRutaDeTodos(i.href))
 
@@ -153,54 +145,6 @@ export default function Sidebar() {
               </Link>
             )
           })}
-
-          {/* Solicitud de Permiso: visible para TODOS, con o sin sesión */}
-          {!cargando && (
-            <>
-              {usuario && (
-                <div className={`my-1 border-t border-gray-800 ${collapsed ? 'mx-1' : 'mx-2'}`} />
-              )}
-              <Link
-                href="/solicitud-permiso"
-                title={collapsed ? 'Solicitud de Permiso' : undefined}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors border ${
-                  solicitudActiva
-                    ? 'bg-emerald-600 text-white font-medium border-emerald-500'
-                    : 'bg-emerald-950/30 text-emerald-200 border-emerald-800/50 hover:bg-emerald-900/40 hover:text-emerald-100'
-                }`}
-              >
-                <span className="text-base shrink-0">📝</span>
-                {!collapsed && <span>Solicitud de Permiso</span>}
-              </Link>
-            </>
-          )}
-
-          {/* Sección restringida: solo administración */}
-          {!cargando && admin && (
-            <>
-              <div className={`my-1 border-t border-amber-900/40 ${collapsed ? 'mx-1' : 'mx-2'}`} />
-              {navRestringido.map(({ href, icon, label }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  title={collapsed ? label : undefined}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors border ${
-                    pathname === href
-                      ? 'bg-amber-600 text-white font-medium border-amber-500'
-                      : 'bg-amber-950/30 text-amber-200 border-amber-800/50 hover:bg-amber-900/40 hover:text-amber-100'
-                  }`}
-                >
-                  <span className="text-base shrink-0">{icon}</span>
-                  {!collapsed && (
-                    <span className="flex items-center gap-1">
-                      {label}
-                      <span className="text-[10px]" title="Acceso restringido">🔒</span>
-                    </span>
-                  )}
-                </Link>
-              ))}
-            </>
-          )}
         </nav>
 
         {/* Cerrar sesión (con sesión) o Iniciar sesión (sin sesión) */}

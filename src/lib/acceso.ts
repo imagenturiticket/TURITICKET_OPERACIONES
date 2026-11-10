@@ -46,12 +46,9 @@ export const RUTAS_TODOS = [
 
 // ------------------------------------------------------------
 // RUTAS PÚBLICAS (sin necesidad de cuenta)
-// Aquí entran los operadores desde su celular.
 // ------------------------------------------------------------
 export const RUTAS_PUBLICAS = [
   '/login',
-  '/firmar',
-  '/solicitud-permiso',
 ]
 
 /** true si el correo tiene acceso total (administración). */
