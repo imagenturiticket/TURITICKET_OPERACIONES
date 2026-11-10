@@ -167,17 +167,29 @@ export default function Pendientes() {
   const [modal, setModal] = useState<any>(null)
   const [filtroEstado, setFiltroEstado] = useState('')
   const [filtroUnidad, setFiltroUnidad] = useState('')
+  const [errorCarga, setErrorCarga] = useState('')
 
   useEffect(() => { cargar() }, [])
 
   async function cargar() {
     setLoading(true)
-    const { data: unis } = await supabase.from('unidades').select('*').eq('activo', true).order('nombre')
-    const { data: pends } = await supabase.from('pendientes_unidades')
-      .select('*, unidades(nombre)')
-      .order('created_at', { ascending: false })
-    if (unis) setUnidades(unis)
-    if (pends) setPendientes(pends)
+    setErrorCarga('')
+    // Se traen todas las unidades (también inactivas) para poder mostrar el
+    // nombre de pendientes viejos; en los selectores solo salen las activas.
+    // El nombre se cruza aquí porque en la base no existe la relación
+    // pendientes_unidades → unidades y Supabase no puede hacer el join.
+    const [{ data: unis, error: errUnis }, { data: pends, error: errPends }] = await Promise.all([
+      supabase.from('unidades').select('*').order('nombre'),
+      supabase.from('pendientes_unidades').select('*').order('created_at', { ascending: false }),
+    ])
+    if (errUnis || errPends) {
+      console.error('Error cargando pendientes:', errUnis || errPends)
+      setErrorCarga('No se pudieron cargar los pendientes. Recarga la página o avisa a sistemas.')
+    }
+    const todas: { id: string; nombre: string; activo: boolean }[] = unis || []
+    const nombrePorId = new Map(todas.map(u => [u.id, u.nombre]))
+    setUnidades(todas.filter(u => u.activo))
+    setPendientes((pends || []).map((p: { unidad_id: string }) => ({ ...p, unidad_nombre: nombrePorId.get(p.unidad_id) || '' })))
     setLoading(false)
   }
 
@@ -212,6 +224,10 @@ export default function Pendientes() {
             + Nuevo pendiente
           </button>
         </div>
+
+        {errorCarga && (
+          <div className="bg-red-950 border border-red-800 text-red-200 text-sm rounded-xl p-4 mb-6">{errorCarga}</div>
+        )}
 
         {/* Tarjetas de resumen */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
@@ -257,7 +273,7 @@ export default function Pendientes() {
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-1 flex-wrap">
                         <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${est.color}`}>{est.label}</span>
-                        <span className="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full">{p.unidades?.nombre || '—'}</span>
+                        <span className="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full">{p.unidad_nombre || '—'}</span>
                       </div>
                       <p className="font-medium text-white">{p.titulo}</p>
                       {p.descripcion && <p className="text-sm text-gray-400 mt-1">{p.descripcion}</p>}
