@@ -173,8 +173,14 @@ export default function Calculadora() {
         })
         nuevos++
       }
-      // Agregar días sin asignación como Descanso
-      const fechasConAsignacion = new Set(nuevasFilas.map((f: any) => f.fecha))
+      // Agregar días sin asignación como Descanso.
+      // Un día se considera ocupado si tiene asignación en la base (aunque ya
+      // se hubiera importado antes) o si ya hay cualquier fila en la tabla;
+      // así, al importar dos veces, no se agregan descansos falsos.
+      const fechasConAsignacion = new Set<string>([
+        ...asig.map((a: { fecha: string }) => a.fecha),
+        ...filas.map((f: { fecha: string }) => f.fecha),
+      ])
       const inicio = new Date(fechaInicio + 'T12:00:00')
       const fin = new Date(fechaFin + 'T12:00:00')
       for (let d = new Date(inicio); d <= fin; d.setDate(d.getDate() + 1)) {
