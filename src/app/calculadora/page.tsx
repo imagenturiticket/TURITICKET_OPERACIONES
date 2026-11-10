@@ -110,29 +110,66 @@ export default function Calculadora() {
 
   useEffect(() => { cargarDatos() }, [])
 
+  // Muestra un aviso; con ms > 0 se quita solo, pero únicamente si sigue
+  // siendo el mismo aviso (así un aviso viejo no borra un error nuevo).
+  function avisar(texto: string, ms = 0) {
+    setMensaje(texto)
+    if (ms > 0) setTimeout(() => setMensaje(m => m === texto ? '' : m), ms)
+  }
+
   async function cargarDatos() {
-    const { data: ops } = await supabase.from('operadores').select('*').eq('activo', true).order('nombre')
-    const { data: tar } = await supabase.from('tarifas').select('*').order('tipo')
-    const { data: pags } = await supabase.from('pagos_operador').select('*, operadores(nombre)').order('created_at', { ascending: false }).limit(30)
+    const { data: ops, error: errOps } = await supabase.from('operadores').select('*').eq('activo', true).order('nombre')
+    const { data: tar, error: errTar } = await supabase.from('tarifas').select('*').order('tipo')
+    const { data: pags, error: errPags } = await supabase.from('pagos_operador').select('*, operadores(nombre)').order('created_at', { ascending: false }).limit(30)
     if (ops) setOperadores(ops)
     if (tar) setTarifas(tar)
     if (pags) setPagosGuardados(pags)
+    if (errOps || errTar || errPags) {
+      console.error('Error cargando calculadora:', errOps || errTar || errPags)
+      setMensaje('❌ No se pudieron cargar operadores, tarifas o pagos. Recarga la página.')
+    }
+  }
+
+  // Al cambiar de operador se vacía todo lo que es de un solo operador
+  // (servicios, descuentos especiales y registro de pago), para no mezclar
+  // datos de dos personas. El periodo y el sueldo base se conservan.
+  function cambiarOperador(nuevoId: string) {
+    if (nuevoId === operadorId) return
+    const hayCaptura = filas.length > 0 || descuentosEsp.length > 0 ||
+      pagoTransferencia > 0 || pagoEfectivo > 0 || notaPago.trim() !== ''
+    if (hayCaptura && !confirm('Al cambiar de operador se vacía la tabla de servicios, los descuentos especiales y el registro de pago. ¿Continuar?')) return
+    setOperadorId(nuevoId)
+    setFilas([])
+    setDescuentosEsp([])
+    setPagoTransferencia(0)
+    setPagoEfectivo(0)
+    setNotaPago('')
+    setEstado('pendiente')
+    setMensaje('')
   }
 
   async function importarHistorial() {
     if (!operadorId || !fechaInicio || !fechaFin) {
-      setMensaje('⚠️ Selecciona operador y periodo'); setTimeout(() => setMensaje(''), 3000); return
+      avisar('⚠️ Selecciona operador y periodo', 3000); return
     }
     setLoading(true)
-    const { data: asig } = await supabase.from('asignaciones')
+    const { data: asig, error: errAsig } = await supabase.from('asignaciones')
       .select('*, unidades(nombre)')
       .eq('operador_id', operadorId)
       .gte('fecha', fechaInicio)
       .lte('fecha', fechaFin)
       .order('fecha')
-    const { data: reportes } = await supabase.from('reportes_incidencia')
+    const { data: reportes, error: errRep } = await supabase.from('reportes_incidencia')
       .select('*').eq('operador_responsable_id', operadorId)
       .gte('fecha', fechaInicio).lte('fecha', fechaFin).eq('bono_descontado', true)
+    // Sin esta revisión, un fallo se veía como "0 servicios" y todos los
+    // días del periodo se agregaban como Descanso.
+    if (errAsig || errRep) {
+      console.error('Error importando historial:', errAsig || errRep)
+      setLoading(false)
+      setMensaje('❌ No se pudo leer el historial. No se agregó nada; intenta de nuevo.')
+      return
+    }
 
     const fechasSucio = new Set(reportes?.map((r: any) => r.fecha) || [])
     let nuevos = 0, duplicados = 0
@@ -200,8 +237,7 @@ export default function Calculadora() {
       setFilas(prev => [...prev, ...nuevasFilas])
     }
     setLoading(false)
-    setMensaje(`✅ ${nuevos} servicios importados${duplicados > 0 ? `. ${duplicados} ya existían.` : '.'}`)
-    setTimeout(() => setMensaje(''), 5000)
+    avisar(`✅ ${nuevos} servicios importados${duplicados > 0 ? `. ${duplicados} ya existían.` : '.'}`, 5000)
   }
 
   function actualizarFila(idx: number, campo: string, valor: any) {
@@ -286,7 +322,7 @@ export default function Calculadora() {
 
   async function guardarPago() {
     if (!operadorId || !fechaInicio || !fechaFin || filas.length === 0) {
-      setMensaje('⚠️ Completa operador, periodo y servicios'); setTimeout(() => setMensaje(''), 3000); return
+      avisar('⚠️ Completa operador, periodo y servicios', 3000); return
     }
     setGuardando(true)
 
@@ -306,26 +342,35 @@ export default function Calculadora() {
       pago_efectivo: pagoEfectivo, total_pagado: totalPagado,
       saldo_pendiente: saldoPendiente, estado, notas: notasFinales
     }).select().single()
-    if (error || !pago) { setMensaje('❌ Error: ' + error?.message); setGuardando(false); return }
-    for (const f of filas) {
-      await supabase.from('detalles_pago').insert({
-        pago_id: pago.id, asignacion_id: f.asignacion_id, fecha: f.fecha,
-        operador_id: operadorId, unidad_nombre: f.unidad_nombre, destino: f.destino,
-        tipo_servicio: f.tipo_servicio, pax: f.pax,
-        nota_original: f.nota_original, nota_pago: f.nota_pago,
-        pago_base: f.pago_base, bono_limpieza: f.bono?100:0, bono_puntualidad: 0,
-        viaticos: 0, extra: (f.extra||0)+(f.festivo||0), descuento: f.descuento,
-        total_dia: totalFila(f), origen: f.origen
-      })
+    if (error || !pago) { setMensaje('❌ No se guardó el pago: ' + (error?.message || 'error desconocido')); setGuardando(false); return }
+    // Todos los renglones van en una sola petición. Si fallan, se borra el
+    // pago recién creado para no dejar un pago con totales pero sin detalle.
+    const { error: errDet } = await supabase.from('detalles_pago').insert(filas.map(f => ({
+      pago_id: pago.id, asignacion_id: f.asignacion_id, fecha: f.fecha,
+      operador_id: operadorId, unidad_nombre: f.unidad_nombre, destino: f.destino,
+      tipo_servicio: f.tipo_servicio, pax: f.pax,
+      nota_original: f.nota_original, nota_pago: f.nota_pago,
+      pago_base: f.pago_base, bono_limpieza: f.bono?100:0, bono_puntualidad: 0,
+      viaticos: 0, extra: (f.extra||0)+(f.festivo||0), descuento: f.descuento,
+      total_dia: totalFila(f), origen: f.origen
+    })))
+    if (errDet) {
+      console.error('Error guardando detalle del pago:', errDet)
+      const { error: errBorrar } = await supabase.from('pagos_operador').delete().eq('id', pago.id)
+      setGuardando(false)
+      setMensaje(errBorrar
+        ? '❌ El pago se guardó sin su detalle y no se pudo deshacer. Revisa el Historial de pagos y elimínalo a mano.'
+        : '❌ No se guardó el pago (falló el detalle de servicios). Intenta de nuevo.')
+      cargarDatos()
+      return
     }
-    setMensaje('✅ Pago guardado correctamente')
+    avisar('✅ Pago guardado correctamente', 4000)
     setGuardando(false)
     cargarDatos()
-    setTimeout(() => setMensaje(''), 4000)
   }
 
   async function generarPDF() {
-    if (filas.length === 0) { setMensaje('⚠️ No hay servicios'); setTimeout(() => setMensaje(''), 3000); return }
+    if (filas.length === 0) { avisar('⚠️ No hay servicios', 3000); return }
     const op = operadores.find(o => o.id === operadorId)
     const { jsPDF } = await import('jspdf')
     const autoTable = (await import('jspdf-autotable')).default
@@ -546,7 +591,11 @@ export default function Calculadora() {
   }
 
   async function guardarTarifa(id: string, monto: number) {
-    await supabase.from('tarifas').update({ monto }).eq('id', id)
+    const { error } = await supabase.from('tarifas').update({ monto }).eq('id', id)
+    if (error) {
+      console.error('Error guardando tarifa:', error)
+      setMensaje('❌ No se guardó la tarifa. Intenta de nuevo.')
+    }
     cargarDatos()
   }
 
@@ -568,7 +617,7 @@ export default function Calculadora() {
           </div>
         </div>
 
-        {mensaje && <div className="mb-4 bg-gray-900 border border-gray-700 px-4 py-3 rounded-lg text-sm">{mensaje}</div>}
+        {mensaje && <div className={`mb-4 border px-4 py-3 rounded-lg text-sm ${mensaje.startsWith('❌') ? 'bg-red-950 border-red-800 text-red-200' : 'bg-gray-900 border-gray-700'}`}>{mensaje}</div>}
 
         {vistaTab==='tarifas' && (
           <div className="bg-gray-900 rounded-xl p-5">
@@ -627,7 +676,7 @@ export default function Calculadora() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
                 <div>
                   <label className="text-xs text-gray-400 block mb-1">Operador</label>
-                  <select value={operadorId} onChange={e => setOperadorId(e.target.value)} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white">
+                  <select value={operadorId} onChange={e => cambiarOperador(e.target.value)} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white">
                     <option value="">Seleccionar...</option>
                     {operadores.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}
                   </select>

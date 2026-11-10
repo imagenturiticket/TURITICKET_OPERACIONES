@@ -52,21 +52,30 @@ function ModalPendiente({ unidades, pendiente, onClose, onSave }: any) {
       resolucion_fecha: resolviendo && form.resolucion_fecha ? form.resolucion_fecha : null,
     }
 
-    if (form.id) {
-      await supabase.from('pendientes_unidades').update(data).eq('id', form.id)
-    } else {
-      await supabase.from('pendientes_unidades').insert(data)
+    const { error } = form.id
+      ? await supabase.from('pendientes_unidades').update(data).eq('id', form.id)
+      : await supabase.from('pendientes_unidades').insert(data)
+    if (error) {
+      console.error('Error guardando pendiente:', error)
+      setGuardando(false)
+      // El formulario se queda abierto con lo capturado para reintentar.
+      alert('❌ No se pudo guardar el pendiente. Intenta de nuevo.')
+      return
     }
 
     // Si se resuelve y quieren agregar a bitácora
     if (resolviendo && agregarBitacora && form.resolucion_nota) {
-      await supabase.from('bitacora_unidades').insert({
+      const { error: errBit } = await supabase.from('bitacora_unidades').insert({
         unidad_id: form.unidad_id,
         fecha: form.resolucion_fecha || new Date().toISOString().split('T')[0],
         categoria: catBitacora,
         detalles: `${form.titulo}${form.resolucion_nota ? '. ' + form.resolucion_nota : ''}`,
         costo: form.resolucion_costo ? parseFloat(form.resolucion_costo) : null,
       })
+      if (errBit) {
+        console.error('Error agregando a bitácora:', errBit)
+        alert('El pendiente se guardó, pero no se pudo agregar a la Bitácora. Agrégalo a mano desde Bitácora.')
+      }
     }
 
     setGuardando(false)
@@ -195,7 +204,12 @@ export default function Pendientes() {
 
   async function eliminar(id: string) {
     if (!confirm('¿Eliminar este pendiente?')) return
-    await supabase.from('pendientes_unidades').delete().eq('id', id)
+    const { error } = await supabase.from('pendientes_unidades').delete().eq('id', id)
+    if (error) {
+      console.error('Error eliminando pendiente:', error)
+      alert('❌ No se pudo eliminar el pendiente. Intenta de nuevo.')
+      return
+    }
     cargar()
   }
 

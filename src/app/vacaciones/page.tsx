@@ -18,11 +18,22 @@ export default function Vacaciones() {
   const [nota, setNota] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [mensaje, setMensaje] = useState('')
+  const [esError, setEsError] = useState(false)
 
   useEffect(() => { cargar() }, [])
 
+  // Los avisos de éxito se quitan solos; los errores se quedan hasta la
+  // siguiente acción para que no pasen desapercibidos.
+  function avisar(texto: string, error = false) {
+    setMensaje(texto)
+    setEsError(error)
+    // Solo se borra si sigue siendo el mismo aviso; así un aviso viejo no
+    // borra un error que apareció después.
+    if (!error) setTimeout(() => setMensaje(m => m === texto ? '' : m), 3000)
+  }
+
   async function cargar() {
-    const { data: ops } = await supabase
+    const { data: ops, error: errOps } = await supabase
       .from('operadores')
       .select('*')
       .eq('activo', true)
@@ -30,41 +41,63 @@ export default function Vacaciones() {
     if (ops) {
       const fijos = ops.filter(o => FIJOS.includes(o.nombre))
       setOperadores(fijos)
-      if (fijos.length > 0) setOperadorId(fijos[0].id)
+      if (fijos.length > 0) setOperadorId(actual => actual || fijos[0].id)
     }
 
-    const { data: vac } = await supabase
+    const { data: vac, error: errVac } = await supabase
       .from('vacaciones')
       .select('*, operadores(nombre)')
       .order('fecha_inicio', { ascending: false })
     if (vac) setVacaciones(vac)
+
+    if (errOps || errVac) {
+      console.error('Error cargando vacaciones:', errOps || errVac)
+      avisar('❌ No se pudieron cargar los datos. Recarga la página.', true)
+    }
   }
 
   async function agregar() {
     if (!operadorId || !fechaInicio || !fechaFin) {
-      setMensaje('⚠️ Completa todos los campos')
-      setTimeout(() => setMensaje(''), 3000)
+      avisar('⚠️ Completa todos los campos', true)
+      return
+    }
+    if (fechaFin < fechaInicio) {
+      avisar('⚠️ La fecha fin no puede ser anterior a la fecha inicio', true)
       return
     }
     setGuardando(true)
-    await supabase.from('vacaciones').insert({
+    const { error } = await supabase.from('vacaciones').insert({
       operador_id: operadorId,
       fecha_inicio: fechaInicio,
       fecha_fin: fechaFin,
       nota
     })
+    if (error) {
+      console.error('Error registrando vacaciones:', error)
+      setGuardando(false)
+      // Se conservan los datos capturados para poder reintentar.
+      avisar('❌ No se pudieron registrar las vacaciones. Intenta de nuevo.', true)
+      return
+    }
     setFechaInicio('')
     setFechaFin('')
     setNota('')
     await cargar()
     setGuardando(false)
-    setMensaje('✓ Vacaciones registradas')
-    setTimeout(() => setMensaje(''), 3000)
+    avisar('✓ Vacaciones registradas')
   }
 
-  async function eliminar(id: string) {
-    await supabase.from('vacaciones').delete().eq('id', id)
-    setVacaciones(vacaciones.filter(v => v.id !== id))
+  async function eliminar(v: { id: string; fecha_inicio: string; fecha_fin: string; operadores?: { nombre?: string } }) {
+    const quien = v.operadores?.nombre || 'este operador'
+    if (!confirm(`¿Eliminar las vacaciones de ${quien} (${formatFecha(v.fecha_inicio)} → ${formatFecha(v.fecha_fin)})?`)) return
+    const { error } = await supabase.from('vacaciones').delete().eq('id', v.id)
+    if (error) {
+      console.error('Error eliminando vacaciones:', error)
+      avisar('❌ No se pudieron eliminar las vacaciones. Intenta de nuevo.', true)
+      return
+    }
+    setVacaciones(actuales => actuales.filter(x => x.id !== v.id))
+    avisar('✓ Vacaciones eliminadas')
   }
 
   function formatFecha(f: string) {
@@ -89,7 +122,7 @@ export default function Vacaciones() {
         </div>
 
         {mensaje && (
-          <div className="bg-indigo-900 border border-indigo-700 text-indigo-200 px-4 py-2 rounded-lg text-sm">
+          <div className={`px-4 py-2 rounded-lg text-sm border ${esError ? 'bg-red-950 border-red-800 text-red-200' : 'bg-indigo-900 border-indigo-700 text-indigo-200'}`}>
             {mensaje}
           </div>
         )}
@@ -126,7 +159,7 @@ export default function Vacaciones() {
             </div>
             <div>
               <label className="text-xs text-gray-400 block mb-1">Fecha fin</label>
-              <input type="date" value={fechaFin} onChange={e => setFechaFin(e.target.value)}
+              <input type="date" value={fechaFin} min={fechaInicio || undefined} onChange={e => setFechaFin(e.target.value)}
                 className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white w-full" />
             </div>
           </div>
@@ -160,7 +193,7 @@ export default function Vacaciones() {
                       {v.nota && <span className="text-gray-500 text-xs ml-2">({v.nota})</span>}
                       {activo && <span className="ml-2 text-xs text-blue-400">🏖️ Activo</span>}
                     </div>
-                    <button onClick={() => eliminar(v.id)}
+                    <button onClick={() => eliminar(v)} title="Eliminar"
                       className="text-gray-500 hover:text-red-400 text-lg ml-4">×</button>
                   </div>
                 )

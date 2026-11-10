@@ -84,12 +84,16 @@ function ModalRegistro({ unidades, operadores, registro, onClose, onSave }: any)
       recomendaciones: form.recomendaciones || null,
       reporta,
     }
-    if (form.id) {
-      await supabase.from('bitacora_unidades').update(data).eq('id', form.id)
-    } else {
-      await supabase.from('bitacora_unidades').insert(data)
-    }
+    const { error } = form.id
+      ? await supabase.from('bitacora_unidades').update(data).eq('id', form.id)
+      : await supabase.from('bitacora_unidades').insert(data)
     setGuardando(false)
+    if (error) {
+      console.error('Error guardando registro de bitácora:', error)
+      // El formulario se queda abierto con lo capturado para reintentar.
+      alert('❌ No se pudo guardar el registro. Intenta de nuevo.')
+      return
+    }
     onSave()
   }
 
@@ -198,25 +202,34 @@ export default function Bitacora() {
   const [kmRegistros, setKmRegistros] = useState<any[]>([])
   const [kmForm, setKmForm] = useState({ unidad_id: '', kilometraje: '', fecha: new Date().toISOString().split('T')[0], notas: '' })
   const [guardandoKm, setGuardandoKm] = useState(false)
+  const [errorCarga, setErrorCarga] = useState('')
 
   useEffect(() => { cargar() }, [])
 
   async function cargar() {
     setLoading(true)
-    const { data: unis } = await supabase.from('unidades').select('*').eq('activo', true).order('nombre')
-    const { data: ops } = await supabase.from('operadores').select('*').eq('activo', true).order('nombre')
-    const { data: regs } = await supabase.from('bitacora_unidades').select('*').order('fecha', { ascending: false })
-    const { data: kms } = await supabase.from('kilometraje_unidades').select('*').order('fecha', { ascending: false })
+    const { data: unis, error: e1 } = await supabase.from('unidades').select('*').eq('activo', true).order('nombre')
+    const { data: ops, error: e2 } = await supabase.from('operadores').select('*').eq('activo', true).order('nombre')
+    const { data: regs, error: e3 } = await supabase.from('bitacora_unidades').select('*').order('fecha', { ascending: false })
+    const { data: kms, error: e4 } = await supabase.from('kilometraje_unidades').select('*').order('fecha', { ascending: false })
     if (unis) setUnidades(unis)
     if (ops) setOperadores(ops)
     if (regs) setRegistros(regs)
     if (kms) setKmRegistros(kms)
+    const errorCarga = e1 || e2 || e3 || e4
+    if (errorCarga) console.error('Error cargando bitácora:', errorCarga)
+    setErrorCarga(errorCarga ? 'No se pudo cargar toda la bitácora. Lo que ves puede estar incompleto; recarga la página.' : '')
     setLoading(false)
   }
 
   async function eliminar(id: string) {
     if (!confirm('¿Eliminar este registro?')) return
-    await supabase.from('bitacora_unidades').delete().eq('id', id)
+    const { error } = await supabase.from('bitacora_unidades').delete().eq('id', id)
+    if (error) {
+      console.error('Error eliminando registro de bitácora:', error)
+      alert('❌ No se pudo eliminar el registro. Intenta de nuevo.')
+      return
+    }
     cargar()
   }
 
@@ -226,12 +239,18 @@ export default function Bitacora() {
       return
     }
     setGuardandoKm(true)
-    await supabase.from('kilometraje_unidades').insert({
+    const { error } = await supabase.from('kilometraje_unidades').insert({
       unidad_id: kmForm.unidad_id,
       kilometraje: parseInt(kmForm.kilometraje),
       fecha: kmForm.fecha,
       notas: kmForm.notas || null
     })
+    if (error) {
+      console.error('Error guardando kilometraje:', error)
+      setGuardandoKm(false)
+      alert('❌ No se pudo guardar el kilometraje. Intenta de nuevo.')
+      return
+    }
     setKmForm({ unidad_id: '', kilometraje: '', fecha: new Date().toISOString().split('T')[0], notas: '' })
     setGuardandoKm(false)
     cargar()
@@ -303,6 +322,10 @@ export default function Bitacora() {
             </button>
           </div>
         </div>
+
+        {errorCarga && (
+          <div className="bg-red-950 border border-red-800 text-red-200 text-sm rounded-xl p-4 mb-4">{errorCarga}</div>
+        )}
 
         {/* VISTA BITÁCORA */}
         {vista === 'bitacora' && (

@@ -26,6 +26,7 @@ export default function Graficas() {
   const [unidades, setUnidades] = useState<any[]>([])
   const [asignaciones, setAsignaciones] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [errorCarga, setErrorCarga] = useState('')
 
   useEffect(() => { cargar() }, [mes])
 
@@ -36,13 +37,15 @@ export default function Graficas() {
     const inicio = `${mes}-01`
     const fin = `${mes}-${ultimoDia}`
 
-    const { data: ops } = await supabase.from('operadores').select('*').eq('activo', true).order('nombre')
-    const { data: unis } = await supabase.from('unidades').select('*').eq('activo', true).order('nombre')
-    const { data: asig } = await supabase.from('asignaciones').select('*, operadores(nombre), unidades(nombre)').gte('fecha', inicio).lte('fecha', fin)
+    const { data: ops, error: e1 } = await supabase.from('operadores').select('*').eq('activo', true).order('nombre')
+    const { data: unis, error: e2 } = await supabase.from('unidades').select('*').eq('activo', true).order('nombre')
+    const { data: asig, error: e3 } = await supabase.from('asignaciones').select('*, operadores(nombre), unidades(nombre)').gte('fecha', inicio).lte('fecha', fin)
 
     if (ops) setOperadores(ops)
     if (unis) setUnidades(unis)
     if (asig) setAsignaciones(asig)
+    if (e1 || e2 || e3) console.error('Error cargando gráficas:', e1 || e2 || e3)
+    setErrorCarga(e1 || e2 || e3 ? 'No se pudieron cargar los datos de este mes; las cifras pueden estar incompletas. Recarga la página.' : '')
     setLoading(false)
   }
 
@@ -87,6 +90,10 @@ export default function Graficas() {
           <input type="month" value={mes} onChange={e => setMes(e.target.value)}
             className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
         </div>
+
+        {errorCarga && (
+          <div className="bg-red-950 border border-red-800 text-red-200 text-sm rounded-xl p-4">{errorCarga}</div>
+        )}
 
         {loading ? (
           <div className="text-center text-gray-400 py-12">Cargando...</div>

@@ -98,24 +98,44 @@ export default function Home() {
   const [guardando, setGuardando] = useState(false)
   const [guardandoEdicion, setGuardandoEdicion] = useState(false)
   const [mensaje, setMensaje] = useState('')
+  const [esError, setEsError] = useState(false)
   const [refreshTimeline, setRefreshTimeline] = useState(0)
 
   useEffect(() => { cargarDatos() }, [])
   useEffect(() => { if (fecha) { cargarGuardadas() } }, [fecha])
 
+  // Los avisos de éxito se quitan solos; los errores se quedan hasta la
+  // siguiente acción para que no pasen desapercibidos.
+  function avisar(texto: string, error = false) {
+    setMensaje(texto)
+    setEsError(error)
+    // Solo se borra si sigue siendo el mismo aviso; así un aviso viejo no
+    // borra un error que apareció después.
+    if (!error) setTimeout(() => setMensaje(m => m === texto ? '' : m), 3000)
+  }
+
   async function cargarDatos() {
-    const { data: ops } = await supabase.from('operadores').select('*').eq('activo', true).order('nombre')
-    const { data: unis } = await supabase.from('unidades').select('*').eq('activo', true).order('nombre')
+    const { data: ops, error: errOps } = await supabase.from('operadores').select('*').eq('activo', true).order('nombre')
+    const { data: unis, error: errUnis } = await supabase.from('unidades').select('*').eq('activo', true).order('nombre')
     if (ops) setOperadores(ops)
     if (unis) setUnidades(unis)
+    if (errOps || errUnis) {
+      console.error('Error cargando catálogos:', errOps || errUnis)
+      avisar('❌ No se pudieron cargar operadores y unidades. Recarga la página.', true)
+    }
   }
 
   async function cargarGuardadas() {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('asignaciones')
       .select('*, operadores(nombre), unidades(nombre)')
       .eq('fecha', fecha)
       .order('tipo')
+    if (error) {
+      console.error('Error cargando asignaciones:', error)
+      avisar('❌ No se pudieron cargar las asignaciones de este día. Recarga la página.', true)
+      return
+    }
     if (data) {
       setGuardadas(data.map((a: any) => {
         if (a.tipo === 'renta' && a.nota?.startsWith('Cliente:')) {
@@ -156,8 +176,18 @@ export default function Home() {
   }
 
   async function eliminarGuardada(id: string) {
-    await supabase.from('asignaciones').delete().eq('id', id)
-    setGuardadas(guardadas.filter(a => a.id !== id))
+    const a = guardadas.find(x => x.id === id)
+    const detalle = [a?.tipo, a?.destino, a?.operadores?.nombre].filter(Boolean).join(' · ')
+    if (!confirm(`¿Eliminar esta asignación guardada${detalle ? ` (${detalle})` : ''}? No se puede deshacer.`)) return
+    const { error } = await supabase.from('asignaciones').delete().eq('id', id)
+    if (error) {
+      console.error('Error eliminando asignación:', error)
+      avisar('❌ No se pudo eliminar la asignación. Intenta de nuevo.', true)
+      return
+    }
+    setGuardadas(actuales => actuales.filter(x => x.id !== id))
+    setRefreshTimeline(x => x + 1)
+    avisar('✓ Asignación eliminada')
   }
 
   function buildNota(a: any) {
@@ -170,32 +200,48 @@ export default function Home() {
   async function guardar() {
     if (nuevas.length === 0) return
     setGuardando(true)
-    for (const a of nuevas) {
+    // Se insertan todas en una sola petición: si falla, no se guarda
+    // ninguna y las filas se quedan en pantalla para reintentar.
+    const filas = nuevas.map(a => {
       const { isNew, id, operadores: _, unidades: __, cliente, ...data } = a
-      await supabase.from('asignaciones').insert({ ...data, fecha, nota: buildNota(a) })
+      return { ...data, fecha, nota: buildNota(a) }
+    })
+    const { error } = await supabase.from('asignaciones').insert(filas)
+    if (error) {
+      console.error('Error guardando asignaciones:', error)
+      setGuardando(false)
+      avisar('❌ No se guardaron las asignaciones nuevas. Revisa que tengan operador y unidad, e intenta de nuevo.', true)
+      return
     }
     setNuevas([])
     await cargarGuardadas()
     setRefreshTimeline(x => x + 1)
     setGuardando(false)
-    setMensaje('✓ Guardado correctamente')
-    setTimeout(() => setMensaje(''), 3000)
+    avisar('✓ Guardado correctamente')
   }
 
   async function guardarEdicion() {
     setGuardandoEdicion(true)
+    let fallidas = 0
     for (const a of guardadas) {
       const { operadores: _, unidades: __, isNew, cliente, ...data } = a
-      await supabase.from('asignaciones').update({
+      const { error } = await supabase.from('asignaciones').update({
         tipo: data.tipo, destino: data.destino, pax: data.pax,
         hora_inicio: data.hora_inicio, hora_fin: data.hora_fin,
         nota: buildNota(a), operador_id: data.operador_id, unidad_id: data.unidad_id,
       }).eq('id', data.id)
+      if (error) {
+        console.error('Error actualizando asignación', data.id, error)
+        fallidas++
+      }
     }
     setRefreshTimeline(x => x + 1)
     setGuardandoEdicion(false)
-    setMensaje('✓ Cambios guardados')
-    setTimeout(() => setMensaje(''), 3000)
+    if (fallidas > 0) {
+      avisar(`❌ No se guardaron ${fallidas} de ${guardadas.length} asignaciones. Intenta de nuevo.`, true)
+    } else {
+      avisar('✓ Cambios guardados')
+    }
   }
 
   function generarWhatsApp() {
@@ -260,8 +306,7 @@ export default function Home() {
 
     const texto = lines.join('\n').trim()
     navigator.clipboard.writeText(texto)
-    setMensaje('¡Mensaje copiado para WhatsApp!')
-    setTimeout(() => setMensaje(''), 3000)
+    avisar('¡Mensaje copiado para WhatsApp!')
   }
 
   const tipos = ['tour', 'transfer', 'renta', 'local', 'oficina']
@@ -283,7 +328,7 @@ export default function Home() {
         </div>
 
         {mensaje && (
-          <div className="bg-indigo-900 border border-indigo-700 text-indigo-200 px-4 py-2 rounded-lg text-sm">
+          <div className={`px-4 py-2 rounded-lg text-sm border ${esError ? 'bg-red-950 border-red-800 text-red-200' : 'bg-indigo-900 border-indigo-700 text-indigo-200'}`}>
             {mensaje}
           </div>
         )}

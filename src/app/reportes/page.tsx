@@ -26,15 +26,19 @@ export default function Reportes() {
 
   async function cargar() {
     setLoading(true)
-    const { data: ops } = await supabase.from('operadores').select('*').eq('activo', true).order('nombre')
-    const { data: unis } = await supabase.from('unidades').select('*').eq('activo', true).order('nombre')
-    const { data: reps } = await supabase.from('reportes_incidencia')
+    const { data: ops, error: e1 } = await supabase.from('operadores').select('*').eq('activo', true).order('nombre')
+    const { data: unis, error: e2 } = await supabase.from('unidades').select('*').eq('activo', true).order('nombre')
+    const { data: reps, error: e3 } = await supabase.from('reportes_incidencia')
       .select('*, unidades(nombre), operador_resp:operadores!operador_responsable_id(nombre), reportado_por:operadores!reportado_por_id(nombre)')
       .order('fecha', { ascending: false })
       .limit(50)
     if (ops) setOperadores(ops)
     if (unis) setUnidades(unis)
     if (reps) setReportes(reps)
+    if (e1 || e2 || e3) {
+      console.error('Error cargando reportes:', e1 || e2 || e3)
+      setMensaje('❌ No se pudieron cargar los reportes. Recarga la página.')
+    }
     setLoading(false)
   }
 
@@ -47,37 +51,46 @@ export default function Reportes() {
       .limit(1)
     if (data && data.length > 0) {
       setForm(f => ({ ...f, operador_responsable_id: data[0].operador_id }))
-      setMensaje(`Último operador detectado: ${data[0].operadores?.nombre} (${data[0].fecha})`)
-      setTimeout(() => setMensaje(''), 4000)
+      avisar(`Último operador detectado: ${data[0].operadores?.nombre} (${data[0].fecha})`, 4000)
     } else {
-      setMensaje('No se encontró uso previo de esta unidad')
-      setTimeout(() => setMensaje(''), 3000)
+      avisar('No se encontró uso previo de esta unidad', 3000)
     }
+  }
+
+  // Muestra un aviso; con ms > 0 se quita solo, pero únicamente si sigue
+  // siendo el mismo aviso (así un aviso viejo no borra un error nuevo).
+  // Los errores se dejan fijos.
+  function avisar(texto: string, ms = 0) {
+    setMensaje(texto)
+    if (ms > 0) setTimeout(() => setMensaje(m => m === texto ? '' : m), ms)
   }
 
   async function guardar() {
     if (!form.unidad_id || !form.operador_responsable_id) {
-      setMensaje('⚠️ Selecciona unidad y operador responsable')
-      setTimeout(() => setMensaje(''), 3000)
+      avisar('⚠️ Selecciona unidad y operador responsable', 3000)
       return
     }
     setGuardando(true)
     const { error } = await supabase.from('reportes_incidencia').insert(form)
     if (error) {
-      setMensaje('❌ Error al guardar: ' + error.message)
+      avisar('❌ Error al guardar: ' + error.message)
     } else {
-      setMensaje('✅ Reporte guardado correctamente')
+      avisar('✅ Reporte guardado correctamente', 4000)
       setMostrarForm(false)
       setForm({ fecha: new Date().toISOString().split('T')[0], unidad_id: '', operador_responsable_id: '', reportado_por_id: '', tipo: 'unidad_sucia', descripcion: '', bono_descontado: true })
       cargar()
     }
     setGuardando(false)
-    setTimeout(() => setMensaje(''), 4000)
   }
 
   async function eliminar(id: string) {
     if (!confirm('¿Eliminar este reporte?')) return
-    await supabase.from('reportes_incidencia').delete().eq('id', id)
+    const { error } = await supabase.from('reportes_incidencia').delete().eq('id', id)
+    if (error) {
+      console.error('Error eliminando reporte:', error)
+      setMensaje('❌ No se pudo eliminar el reporte. Intenta de nuevo.')
+      return
+    }
     cargar()
   }
 
@@ -101,7 +114,7 @@ export default function Reportes() {
           </button>
         </div>
 
-        {mensaje && <div className="mb-4 bg-gray-900 border border-gray-700 px-4 py-3 rounded-lg text-sm">{mensaje}</div>}
+        {mensaje && <div className={`mb-4 border px-4 py-3 rounded-lg text-sm ${mensaje.startsWith('❌') ? 'bg-red-950 border-red-800 text-red-200' : 'bg-gray-900 border-gray-700'}`}>{mensaje}</div>}
 
         {mostrarForm && (
           <div className="bg-gray-900 rounded-xl p-5 mb-6 border border-gray-700">

@@ -407,6 +407,7 @@ export default function Historial() {
   const [modalOperador, setModalOperador] = useState<string>('')
   const [agregar, setAgregar] = useState<any>(null)
   const [aviso, setAviso] = useState('')
+  const [errorCarga, setErrorCarga] = useState('')
 
   useEffect(() => { cargar() }, [mes])
 
@@ -417,15 +418,16 @@ export default function Historial() {
     const ultimoDia = new Date(anio, mesNum, 0).getDate()
     const fin = `${mes}-${ultimoDia}`
 
-    const { data: ops } = await supabase
+    const { data: ops, error: errOps } = await supabase
       .from('operadores').select('id, nombre').eq('activo', true).order('nombre', { ascending: true })
-    const { data: unis } = await supabase.from('unidades').select('id, nombre')
+    const { data: unis, error: errUnis } = await supabase.from('unidades').select('id, nombre')
     const { data: asig, error } = await supabase
       .from('asignaciones')
       .select('id, fecha, tipo, destino, nota, operador_id, unidad_id, pax, hora_inicio, hora_fin')
       .gte('fecha', inicio).lte('fecha', fin).order('fecha', { ascending: true })
 
-    if (error) console.error('Error cargando asignaciones:', error)
+    if (error || errOps || errUnis) console.error('Error cargando historial:', error || errOps || errUnis)
+    setErrorCarga(error || errOps || errUnis ? 'No se pudo cargar el historial de este mes; lo que ves puede estar incompleto. Recarga la página.' : '')
     if (ops) setOperadores(ops)
     if (unis) setUnidades(unis)
     if (asig) setAsignaciones(asig)
@@ -519,6 +521,10 @@ export default function Historial() {
           <span className="bg-amber-950 text-amber-400 text-xs px-3 py-1 rounded-full font-medium">Pidió día</span>
           <span className="bg-slate-700 text-slate-300 text-xs px-3 py-1 rounded-full font-medium">Jornada 8H</span>
         </div>
+
+        {errorCarga && (
+          <div className="bg-red-950 border border-red-800 text-red-200 text-sm rounded-xl p-4 mb-4">{errorCarga}</div>
+        )}
 
         {loading && <p className="text-gray-400">Cargando...</p>}
 
