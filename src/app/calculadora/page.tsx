@@ -172,6 +172,23 @@ export default function Calculadora() {
     }
 
     const fechasSucio = new Set(reportes?.map((r: any) => r.fecha) || [])
+
+    // Rentas de varios días seguidos con el mismo cliente y la misma unidad
+    // son un solo servicio: la lavada (bono de puntualidad y limpieza) se
+    // paga una sola vez, el último día, cuando se entrega la unidad.
+    // Se revisa el día siguiente aunque caiga fuera del periodo y aunque
+    // lo haya manejado otro operador.
+    const clienteDeNota = (n: string) => n?.startsWith('Cliente:') ? n.split('|')[0].replace('Cliente:', '').trim().toLowerCase() : ''
+    const diaSig = (f: string) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toISOString().split('T')[0] }
+    const { data: rentasCerca } = await supabase.from('asignaciones')
+      .select('fecha, unidad_id, nota').eq('tipo', 'renta')
+      .gte('fecha', fechaInicio).lte('fecha', diaSig(fechaFin))
+    const rentaSigue = (a: any) => {
+      const cli = clienteDeNota(a.nota || '')
+      if (a.tipo !== 'renta' || !cli) return null
+      const sig = diaSig(a.fecha)
+      return (rentasCerca || []).some((r: any) => r.fecha === sig && r.unidad_id === a.unidad_id && clienteDeNota(r.nota || '') === cli) ? sig : null
+    }
     let nuevos = 0, duplicados = 0
 
     if (asig) {
@@ -183,6 +200,7 @@ export default function Calculadora() {
         const pagoBase = obtenerPagoBase(tipoServicio, a.destino || '')
         const derecho = BONO_DERECHO[tipoServicio] || false
         const sucio = fechasSucio.has(a.fecha)
+        const continua = rentaSigue(a)
 
         // Si es servicio local sin destino, mostrar LOCALES
         let destinoMostrar = a.destino || ''
@@ -203,9 +221,10 @@ export default function Calculadora() {
           unidad_nombre: a.unidades?.nombre || '',
           destino: destinoMostrar, tipo_servicio: tipoServicio,
           pax: a.pax || 1, hora_inicio: a.hora_inicio || '', hora_fin: a.hora_fin || '',
-          nota_original: a.nota || '', nota_pago: '',
+          nota_original: a.nota || '',
+          nota_pago: continua ? 'Renta continúa al día siguiente: la lavada se paga solo el último día' : '',
           pago_base: pagoBase,
-          bono: derecho && !sucio,
+          bono: derecho && !sucio && !continua,
           extra: 0, festivo: 0, descuento: 0, origen: 'historial'
         })
         nuevos++
@@ -389,25 +408,53 @@ export default function Calculadora() {
     if (totalLineas > 32) { fs = 5.3; pad = 0.6 }
     if (totalLineas > 36) { fs = 5.0; pad = 0.5 }
 
-    doc.setFillColor(67, 56, 202)
-    doc.rect(0, 0, 216, 16, 'F')
-    doc.setTextColor(255,255,255)
-    doc.setFontSize(12.5); doc.setFont('helvetica','bold')
-    doc.text('Recibo de Pago', 15, 10.5)
-    doc.setTextColor(0,0,0)
+    // Colores de marca: azul marino, rojo y verde (mismo estilo que el comparativo de fotos)
+    const NAVY: [number,number,number] = [28,53,87]
+    const ROJO: [number,number,number] = [225,39,45]
+    const VERDE: [number,number,number] = [30,150,70]
+    const GRIS: [number,number,number] = [244,246,249]
 
-    doc.setFontSize(10.5); doc.setFont('helvetica','bold')
-    doc.text(`Operador: ${op?.nombre?.toUpperCase() || ''}`, 15, 24)
-    doc.setFont('helvetica','normal'); doc.setFontSize(8.5)
+    // Banda superior
+    doc.setFillColor(...NAVY)
+    doc.rect(0, 0, 216, 22, 'F')
+    doc.setTextColor(255,255,255)
+    doc.setFontSize(15); doc.setFont('helvetica','bold')
+    doc.text('RECIBO DE PAGO', 15, 11)
+    doc.setFontSize(8.5); doc.setFont('helvetica','normal')
+    doc.setTextColor(215,225,238)
+    doc.text('Turiticket.com · DMC y Tours Veracruz y Puebla', 15, 17)
+    // Estado en etiqueta redondeada (verde si ya se pagó, rojo si no)
+    const etiquetaEstado = estado.toUpperCase()
+    doc.setFontSize(9); doc.setFont('helvetica','bold')
+    const anchoEstado = doc.getTextWidth(etiquetaEstado) + 10
+    const colorEstado: [number,number,number] = estado === 'pagado' ? VERDE : estado === 'parcial' ? [210,150,20] : ROJO
+    doc.setFillColor(...colorEstado)
+    doc.roundedRect(201 - anchoEstado, 7, anchoEstado, 8, 3, 3, 'F')
+    doc.setTextColor(255,255,255)
+    doc.text(etiquetaEstado, 201 - anchoEstado/2, 12.4, { align: 'center' })
+
+    // Tarjetas de operador y periodo
     const [yi,mi,di] = fechaInicio.split('-').map(Number)
     const [yf,mf,df] = fechaFin.split('-').map(Number)
-    doc.text(`Periodo: ${di} de ${MESES_ES[mi-1]} al ${df} de ${MESES_ES[mf-1]} de ${yf}`, 15, 29.5)
-    doc.text(`Generado: ${new Date().toLocaleDateString('es-MX',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}   —   Estado: ${estado.toUpperCase()}`, 15, 34.5)
+    const tarjeta = (x: number, w: number, titulo: string, valor: string) => {
+      doc.setFillColor(...GRIS)
+      doc.roundedRect(x, 26, w, 12, 2.5, 2.5, 'F')
+      doc.setFillColor(...ROJO)
+      doc.rect(x, 26, 1.4, 12, 'F')
+      doc.setTextColor(120,128,140); doc.setFontSize(6.5); doc.setFont('helvetica','bold')
+      doc.text(titulo, x + 5, 30.3)
+      doc.setTextColor(...NAVY); doc.setFontSize(10); doc.setFont('helvetica','bold')
+      doc.text(valor, x + 5, 35.6)
+    }
+    tarjeta(15, 70, 'OPERADOR', op?.nombre?.toUpperCase() || '')
+    tarjeta(89, 112, 'PERIODO', `${di} de ${MESES_ES[mi-1]} al ${df} de ${MESES_ES[mf-1]} de ${yf}`)
+    doc.setTextColor(0,0,0)
 
     const esTrabajado = (f: any) => !['descanso','vacaciones','falta'].includes(f.tipo_servicio)
 
     autoTable(doc, {
-      startY: 39,
+      startY: 42,
+      margin: { left: 15, right: 15 },
       head: [['Fecha','Unidad','Destino','Tipo','Viát.','Bono','Festivo','Extra','Desc.','Total']],
       body: grupos.map(g => {
         const items = g.items
@@ -433,9 +480,11 @@ export default function Calculadora() {
         ]
       }),
       styles: { fontSize: fs, cellPadding: pad, valign: 'middle' },
-      headStyles: { fillColor:[67,56,202], textColor:255, fontStyle:'bold', fontSize: fs + 0.3 },
+      headStyles: { fillColor: NAVY, textColor:255, fontStyle:'bold', fontSize: fs + 0.3 },
+      alternateRowStyles: { fillColor: [248,249,252] },
+      tableLineColor: [225,229,236], tableLineWidth: 0.1,
       columnStyles: {
-        0:{cellWidth:38}, 1:{cellWidth:18}, 2:{cellWidth:22},
+        0:{cellWidth:43}, 1:{cellWidth:18}, 2:{cellWidth:22},
         3:{cellWidth:25, cellPadding:{ top:pad, bottom:pad, left:5.2, right:pad }},
         4:{cellWidth:12,halign:'center'}, 5:{cellWidth:12,halign:'center'},
         6:{cellWidth:14,halign:'center'}, 7:{cellWidth:12,halign:'center'},
@@ -449,18 +498,23 @@ export default function Calculadora() {
         // sola actividad; un día con dos siempre es día trabajado.
         if (items.length === 1) {
           const row = items[0]
-          if (['descanso','vacaciones'].includes(row.tipo_servicio)) {
+          if (row.tipo_servicio === 'vacaciones') {
+            // Vacaciones en verde para distinguirlas de los descansos (gris)
+            data.cell.styles.fillColor = [212,240,220]; data.cell.styles.textColor = [25,110,55]
+          } else if (row.tipo_servicio === 'descanso') {
             data.cell.styles.fillColor = [210,210,220]; data.cell.styles.textColor = [100,100,115]
           } else if (row.tipo_servicio === 'falta') {
             data.cell.styles.fillColor = [80,20,20]; data.cell.styles.textColor = [255,150,150]
           }
           if (data.column.index === 5) {
-            if (data.cell.text[0]==='$100') data.cell.styles.textColor = [80,200,120]
-            if (data.cell.text[0]==='—' && BONO_DERECHO[row.tipo_servicio]) data.cell.styles.textColor = [220,80,80]
+            if (data.cell.text[0]==='$100') { data.cell.styles.textColor = VERDE; data.cell.styles.fontStyle = 'bold' }
+            // Renta de varios días: la lavada va en el último día, no es un bono perdido
+            const rentaContinua = (row.nota_pago || '').startsWith('Renta continúa')
+            if (data.cell.text[0]==='—' && BONO_DERECHO[row.tipo_servicio]) data.cell.styles.textColor = rentaContinua ? [150,155,165] : [220,80,80]
           }
         } else {
-          // Día con dos o más actividades: se marca en gris muy claro
-          data.cell.styles.fillColor = [238,240,250]
+          // Día con dos o más actividades: se marca en azul muy claro
+          data.cell.styles.fillColor = [232,238,246]
         }
       },
       didDrawCell: (data: any) => {
@@ -486,13 +540,26 @@ export default function Calculadora() {
     for (const k of ['tour','local','oficina','renta','puebla','duerme','descpue']) {
       const c = COLORES_SERVICIO[k]
       doc.setFillColor(c.rgb[0], c.rgb[1], c.rgb[2])
-      doc.rect(xl, y, 2.5, 2.5, 'F')
+      doc.roundedRect(xl, y, 2.8, 2.8, 0.7, 0.7, 'F')
       doc.setTextColor(90,90,90)
       doc.text(c.label, xl + 3.6, y + 2.2)
       xl += doc.getTextWidth(c.label) + 10
     }
+    for (const [label, rgb] of [['Descanso', [210,210,220]], ['Vacaciones', [212,240,220]]] as [string, number[]][]) {
+      doc.setFillColor(rgb[0], rgb[1], rgb[2])
+      doc.roundedRect(xl, y, 2.8, 2.8, 0.7, 0.7, 'F')
+      doc.setTextColor(90,90,90)
+      doc.text(label, xl + 3.6, y + 2.2)
+      xl += doc.getTextWidth(label) + 10
+    }
     doc.setTextColor(0,0,0)
     y += 6
+    if (filas.some((f: any) => (f.nota_pago || '').startsWith('Renta continúa'))) {
+      doc.setFontSize(6.5); doc.setTextColor(110,115,125)
+      doc.text('Rentas de varios días con el mismo cliente: el bono de puntualidad y limpieza se paga una sola vez, el último día.', 15, y - 1)
+      doc.setTextColor(0,0,0)
+      y += 3
+    }
 
     // ---------- Resumen ----------
     // Las líneas se acomodan una debajo de otra con un contador,
@@ -514,13 +581,13 @@ export default function Calculadora() {
     const espLinea = lineas.length > 8 ? 5.2 : lineas.length > 6 ? 5.8 : 6.5
     const fsResumen = lineas.length > 8 ? 7.5 : 8.5
     const altoCaja = Math.max(46, 14 + lineas.length * espLinea)
-    doc.setFillColor(245,245,250)
-    doc.rect(15, y, 186, altoCaja, 'F')
-    doc.setDrawColor(200,200,210)
-    doc.rect(15, y, 186, altoCaja, 'S')
+    doc.setFillColor(...GRIS)
+    doc.roundedRect(15, y, 186, altoCaja, 3, 3, 'F')
+    doc.setFillColor(...ROJO)
+    doc.rect(20, y+3.2, 1.2, 4, 'F')
     doc.setFontSize(9); doc.setFont('helvetica','bold')
-    doc.setTextColor(67,56,202)
-    doc.text('RESUMEN DE PAGO', 20, y+6)
+    doc.setTextColor(...NAVY)
+    doc.text('RESUMEN DE PAGO', 23.5, y+6.5)
     doc.setTextColor(0,0,0); doc.setFont('helvetica','normal'); doc.setFontSize(fsResumen)
 
     const col1=20, col2=88, col3=138
@@ -535,17 +602,17 @@ export default function Calculadora() {
       doc.setTextColor(0,0,0)
     })
 
-    doc.setFillColor(67,56,202)
-    doc.rect(col3-3, y+4, 62, 13, 'F')
+    doc.setFillColor(...ROJO)
+    doc.roundedRect(col3-3, y+4, 62, 14, 3, 3, 'F')
     doc.setTextColor(255,255,255)
-    doc.setFontSize(8); doc.setFont('helvetica','normal')
+    doc.setFontSize(7.5); doc.setFont('helvetica','bold')
     doc.text('TOTAL A PAGAR', col3, y+9)
-    doc.setFontSize(12); doc.setFont('helvetica','bold')
-    doc.text(`$${totalPagar.toLocaleString()}`, col3, y+15)
+    doc.setFontSize(13); doc.setFont('helvetica','bold')
+    doc.text(`$${totalPagar.toLocaleString()}`, col3, y+15.5)
     doc.setTextColor(0,0,0); doc.setFont('helvetica','normal'); doc.setFontSize(8.5)
     doc.text(`Pago transferencia: $${pagoTransferencia.toLocaleString()}`, col3, y+23)
     doc.text(`Pago efectivo: $${pagoEfectivo.toLocaleString()}`, col3, y+29.5)
-    const cs = saldoPendiente>0?[200,50,50]:[50,150,80]
+    const cs = saldoPendiente>0?ROJO:VERDE
     doc.setTextColor(cs[0],cs[1],cs[2]); doc.setFont('helvetica','bold')
     doc.text(`Saldo pendiente: $${saldoPendiente.toLocaleString()}`, col3, y+36)
     doc.setTextColor(0,0,0); doc.setFont('helvetica','normal')
@@ -556,14 +623,15 @@ export default function Calculadora() {
     // en la misma hoja antes de partir a una segunda.
     const ALTO_FIRMAS = 30
     if (y + ALTO_FIRMAS > 270) y = 270 - ALTO_FIRMAS
-    doc.setFillColor(250,250,252)
-    doc.rect(15, y, 186, ALTO_FIRMAS, 'F')
-    doc.setDrawColor(200,200,210)
-    doc.rect(15, y, 186, ALTO_FIRMAS, 'S')
+    doc.setDrawColor(220,225,233)
+    doc.setLineWidth(0.3)
+    doc.roundedRect(15, y, 186, ALTO_FIRMAS, 3, 3, 'S')
+    doc.setFillColor(...ROJO)
+    doc.rect(20, y+2.7, 1.2, 4, 'F')
 
     doc.setFontSize(9); doc.setFont('helvetica','bold')
-    doc.setTextColor(67,56,202)
-    doc.text('FIRMAS', 20, y+6)
+    doc.setTextColor(...NAVY)
+    doc.text('FIRMAS', 23.5, y+6)
     doc.setTextColor(0,0,0); doc.setFont('helvetica','normal')
 
     doc.setFontSize(7.5); doc.setTextColor(120,120,120)

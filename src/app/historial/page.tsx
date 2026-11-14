@@ -613,7 +613,11 @@ export default function Historial() {
                                       className={`${c.bg} ${c.text} rounded px-1 py-0.5 text-center leading-tight cursor-pointer hover:opacity-80 transition-opacity`}
                                     >
                                       <div className="font-medium">{c.label}</div>
-                                      {s.destino && !['DESCANSO','VACACIONES','FALTA'].includes(s.destino?.toUpperCase()) && (
+                                      {s.tipo === 'renta' && s.nota?.startsWith('Cliente:') ? (
+                                        <div className="opacity-90 truncate max-w-[60px]" title={s.nota.split('|')[0].replace('Cliente:', '').trim()}>
+                                          {s.nota.split('|')[0].replace('Cliente:', '').trim()}
+                                        </div>
+                                      ) : s.destino && !['DESCANSO','VACACIONES','FALTA'].includes(s.destino?.toUpperCase()) && (
                                         <div className="opacity-75 truncate max-w-[60px]">{s.destino}</div>
                                       )}
                                     </div>

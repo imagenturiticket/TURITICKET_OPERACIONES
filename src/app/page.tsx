@@ -1,6 +1,8 @@
 'use client'
 import { useState, useEffect, useRef, Fragment } from 'react'
 import { createClient } from '@supabase/supabase-js'
+import { recomendar, ICONO_NIVEL, addDias, type Recomendacion } from '@/lib/recomendador'
+import { mensajeOperador } from '@/lib/mensajeOperador'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -35,56 +37,126 @@ const DESTINOS_TOUR = [
 
 const FIJOS = ['Rafa', 'Chema', 'Hector', 'Hervert', 'Alfonso']
 
-function FilaAsignacion({ a, operadores, unidades, onChange, onDelete }: any) {
+// Campo de hora: si ya trae un texto libre ("5:00 am") se respeta como
+// texto; si está vacío o es HH:MM se usa el selector de hora.
+function CampoHora({ value, onChange, placeholder }: any) {
+  const libre = value && !/^\d{2}:\d{2}$/.test(value)
   return (
-    <div className="bg-gray-800 rounded-xl p-3 flex flex-wrap gap-2 items-center border border-gray-700">
-      <span className={`text-xs font-semibold px-2 py-1 rounded-full ${TIPO_COLOR[a.tipo]}`}>{a.tipo}</span>
+    <input type={libre ? 'text' : 'time'} placeholder={placeholder} value={value || ''}
+      onChange={e => onChange(e.target.value)}
+      className="bg-gray-800 border border-sky-800 rounded px-2 py-1 text-sm w-28 text-white" />
+  )
+}
 
-      {a.tipo === 'tour' && (
+// Bloque resaltado con la hora y el lugar donde se recoge al primer cliente.
+function BloqueRecoleccion({ a, onChange, conFin }: any) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 bg-sky-950/70 border border-sky-700 rounded-lg px-2 py-1">
+      <span className="text-[11px] font-semibold text-sky-300 uppercase tracking-wide">📍 Recolección</span>
+      <CampoHora value={a.hora_inicio} placeholder="Hora" onChange={(v: string) => onChange(a.id, 'hora_inicio', v)} />
+      <input placeholder="Hotel / lugar del 1er cliente" value={a.lugar_inicio || ''}
+        onChange={e => onChange(a.id, 'lugar_inicio', e.target.value)}
+        className="bg-gray-800 border border-sky-800 rounded px-2 py-1 text-sm w-48 text-white" />
+      {conFin && (
         <>
-          <select value={a.destino || ''} onChange={e => onChange(a.id, 'destino', e.target.value)}
-            className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white w-36">
-            <option value="">Destino</option>
-            {DESTINOS_TOUR.map(d => <option key={d} value={d}>{d}</option>)}
-          </select>
-          <input type="number" placeholder="Pax" value={a.pax || ''} onChange={e => onChange(a.id, 'pax', parseInt(e.target.value))}
-            className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm w-16 text-white" />
+          <span className="text-[11px] text-sky-300 ml-1">Termina</span>
+          <CampoHora value={a.hora_fin} placeholder="Si se sabe" onChange={(v: string) => onChange(a.id, 'hora_fin', v)} />
         </>
       )}
+    </div>
+  )
+}
 
-      {a.tipo === 'transfer' && (
-        <>
-          <input placeholder="Hora" value={a.hora_inicio || ''} onChange={e => onChange(a.id, 'hora_inicio', e.target.value)}
-            className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm w-24 text-white" />
+function FilaAsignacion({ a, operadores, unidades, onChange, onDelete, recos, onCopiarMensaje }: any) {
+  const recosArr: Recomendacion[] = recos || []
+  const elegida = recosArr.find(r => r.operador_id === a.operador_id)
+  // Operadores en el orden recomendado; los que no salen en la lista
+  // (por ejemplo inactivos) se agregan al final.
+  const ordenados = recosArr.length
+    ? [...recosArr.map(r => operadores.find((o: any) => o.id === r.operador_id)).filter(Boolean),
+       ...operadores.filter((o: any) => !recosArr.some(r => r.operador_id === o.id))]
+    : operadores
+
+  function elegirOperador(val: string) {
+    const r = recosArr.find(x => x.operador_id === val)
+    if (r?.nivel === 'no_disponible' &&
+        !confirm(`${r.nombre}: ${r.razones[0]}\n\n¿Asignarlo de todos modos?`)) return
+    if (r?.autorizar && a.tipo === 'tour') {
+      if (!confirm(`${r.nombre}: ${r.autorizar}\nNo se recomienda mandarlo a tour porque no va a dormir lo suficiente.\n\n¿Autorizar de todos modos?`)) return
+      onChange(a.id, 'autorizacion', `${r.autorizar} · autorizado el ${new Date().toLocaleString('es-MX')}`)
+    } else if (a.autorizacion) {
+      onChange(a.id, 'autorizacion', '')
+    }
+    onChange(a.id, 'operador_id', val)
+  }
+
+  return (
+    <div className="bg-gray-800 rounded-xl p-3 border border-gray-700 space-y-2">
+      <div className="flex flex-wrap gap-2 items-center">
+        <span className={`text-xs font-semibold px-2 py-1 rounded-full ${TIPO_COLOR[a.tipo]}`}>{a.tipo}</span>
+
+        {a.tipo === 'tour' && (
+          <>
+            <select value={a.destino || ''} onChange={e => onChange(a.id, 'destino', e.target.value)}
+              className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white w-36">
+              <option value="">Destino</option>
+              {DESTINOS_TOUR.map(d => <option key={d} value={d}>{d}</option>)}
+            </select>
+            <input type="number" placeholder="Pax" value={a.pax || ''} onChange={e => onChange(a.id, 'pax', parseInt(e.target.value))}
+              className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm w-16 text-white" />
+          </>
+        )}
+
+        {a.tipo === 'transfer' && (
           <input placeholder="Notas" value={a.nota || ''} onChange={e => onChange(a.id, 'nota', e.target.value)}
             className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm w-36 text-white" />
-        </>
-      )}
+        )}
 
-      {a.tipo === 'renta' && (
-        <>
-          <input placeholder="Hora inicio" value={a.hora_inicio || ''} onChange={e => onChange(a.id, 'hora_inicio', e.target.value)}
-            className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm w-24 text-white" />
-          <input placeholder="Hora fin" value={a.hora_fin || ''} onChange={e => onChange(a.id, 'hora_fin', e.target.value)}
-            className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm w-24 text-white" />
+        {a.tipo === 'renta' && (
           <input placeholder="Cliente" value={a.cliente || ''} onChange={e => onChange(a.id, 'cliente', e.target.value)}
-            className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm w-32 text-white" />
-        </>
+            className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm w-36 text-white" />
+        )}
+
+        <select value={a.operador_id || ''} onChange={e => elegirOperador(e.target.value)}
+          className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white max-w-[260px]">
+          <option value="" disabled className="text-gray-500">— Operador —</option>
+          {ordenados.map((o: any) => {
+            const r = recosArr.find(x => x.operador_id === o.id)
+            const motivo = r && r.nivel !== 'recomendado' && r.nivel !== 'ok' ? ` · ${r.autorizar || r.razones[0]}` : ''
+            return <option key={o.id} value={o.id}>{r ? ICONO_NIVEL[r.nivel] + ' ' : ''}{o.nombre}{motivo}</option>
+          })}
+        </select>
+
+        <select value={a.unidad_id || ''} onChange={e => onChange(a.id, 'unidad_id', e.target.value)}
+          className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white">
+          <option value="" disabled className="text-gray-500">— Unidad —</option>
+          {unidades.map((u: any) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
+        </select>
+
+        {onCopiarMensaje && (
+          <button onClick={() => onCopiarMensaje(a)} title="Copiar el mensaje individual para el operador"
+            className="bg-emerald-800 hover:bg-emerald-700 text-emerald-100 px-2 py-1 rounded text-xs font-medium">
+            💬 Mensaje operador
+          </button>
+        )}
+
+        <button onClick={() => onDelete(a.id, a.isNew)} className="ml-auto text-gray-500 hover:text-red-400 text-xl leading-none">×</button>
+      </div>
+
+      {(a.tipo === 'tour' || a.tipo === 'transfer' || a.tipo === 'renta') && (
+        <BloqueRecoleccion a={a} onChange={onChange} conFin={a.tipo === 'renta'} />
       )}
 
-      <select value={a.operador_id || ''} onChange={e => onChange(a.id, 'operador_id', e.target.value)}
-        className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white">
-        <option value="" disabled className="text-gray-500">— Seleccionar —</option>
-        {operadores.map((o: any) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
-      </select>
-
-      <select value={a.unidad_id || ''} onChange={e => onChange(a.id, 'unidad_id', e.target.value)}
-        className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white">
-        <option value="" disabled className="text-gray-500">— Seleccionar —</option>
-        {unidades.map((u: any) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
-      </select>
-
-      <button onClick={() => onDelete(a.id, a.isNew)} className="ml-auto text-gray-500 hover:text-red-400 text-xl leading-none">×</button>
+      {elegida && (
+        <div className={`text-[11px] ${elegida.nivel === 'evitar' || elegida.nivel === 'no_disponible' ? 'text-amber-300' : 'text-gray-400'}`}>
+          {ICONO_NIVEL[elegida.nivel]} {elegida.nombre}: {elegida.razones.join(' · ')}
+        </div>
+      )}
+      {a.autorizacion && (
+        <div className="text-[11px] text-amber-200 bg-amber-950/60 border border-amber-800 rounded px-2 py-1">
+          ✔ Autorizado aunque no se recomendaba: {a.autorizacion}
+        </div>
+      )}
     </div>
   )
 }
@@ -100,9 +172,44 @@ export default function Home() {
   const [mensaje, setMensaje] = useState('')
   const [esError, setEsError] = useState(false)
   const [refreshTimeline, setRefreshTimeline] = useState(0)
+  // Asignaciones de los 16 días anteriores y del propio día, para recomendar operadores
+  const [historialReco, setHistorialReco] = useState<any[]>([])
 
   useEffect(() => { cargarDatos() }, [])
-  useEffect(() => { if (fecha) { cargarGuardadas() } }, [fecha])
+  useEffect(() => { if (fecha) { cargarGuardadas(); cargarHistorialReco() } }, [fecha])
+
+  async function cargarHistorialReco() {
+    const { data, error } = await supabase
+      .from('asignaciones')
+      .select('id, fecha, tipo, destino, operador_id, hora_inicio, hora_fin')
+      .gte('fecha', addDias(fecha, -16))
+      .lte('fecha', fecha)
+    if (error) { console.error('Error cargando historial para recomendar:', error); return }
+    setHistorialReco(data || [])
+  }
+
+  function recosPara(a: any) {
+    // Lo que ya está en pantalla sin guardar también cuenta como "ocupado".
+    const enPantalla = nuevas.filter(n => n.id !== a.id && n.operador_id)
+      .map(n => ({ id: n.id, fecha, tipo: n.tipo, destino: n.destino, operador_id: n.operador_id }))
+    return recomendar({
+      operadores, fecha, tipo: a.tipo, destino: a.destino, excluirId: a.id,
+      historial: [...historialReco, ...enPantalla],
+    })
+  }
+
+  function copiarMensaje(a: any) {
+    const r = mensajeOperador({
+      tipo: a.tipo, fecha, destino: a.destino,
+      hora_inicio: a.hora_inicio, hora_fin: a.hora_fin, lugar_inicio: a.lugar_inicio,
+      cliente: a.cliente,
+      operador: a.operadores?.nombre || operadores.find(o => o.id === a.operador_id)?.nombre || '',
+      unidad: a.unidades?.nombre || unidades.find(u => u.id === a.unidad_id)?.nombre || '',
+    })
+    if (!r.texto) { avisar(`⚠️ ${r.falta}. Complétalo y vuelve a intentar.`, true); return }
+    navigator.clipboard.writeText(r.texto)
+    avisar(`💬 Mensaje para ${a.operadores?.nombre || 'el operador'} copiado`)
+  }
 
   // Los avisos de éxito se quitan solos; los errores se quedan hasta la
   // siguiente acción para que no pasen desapercibidos.
@@ -153,16 +260,17 @@ export default function Home() {
       operador_id: '',
       unidad_id: '',
       destino: '', pax: 2, hora_inicio: '', hora_fin: '', nota: '', cliente: '',
+      lugar_inicio: '', autorizacion: '',
       isNew: true
     }])
   }
 
   function actualizarNueva(id: string, campo: string, valor: any) {
-    setNuevas(nuevas.map(a => a.id !== id ? a : { ...a, [campo]: valor }))
+    setNuevas(prev => prev.map(a => a.id !== id ? a : { ...a, [campo]: valor }))
   }
 
   function actualizarGuardada(id: string, campo: string, valor: any) {
-    setGuardadas(guardadas.map(a => {
+    setGuardadas(prev => prev.map(a => {
       if (a.id !== id) return a
       const updated = { ...a, [campo]: valor }
       if (campo === 'operador_id') updated.operadores = { nombre: operadores.find(o => o.id === valor)?.nombre || '' }
@@ -190,6 +298,17 @@ export default function Home() {
     avisar('✓ Asignación eliminada')
   }
 
+  // Mientras no existan en Supabase las columnas nuevas (lugar_inicio y
+  // autorizacion), se guarda sin ellas para no frenar la operación.
+  function faltanColumnas(error: any) {
+    const m = String(error?.message || '')
+    return m.includes('lugar_inicio') || m.includes('autorizacion')
+  }
+  function sinColumnasNuevas(fila: any) {
+    const { lugar_inicio, autorizacion, ...resto } = fila
+    return resto
+  }
+
   function buildNota(a: any) {
     if (a.tipo === 'renta' && a.cliente) {
       return `Cliente:${a.cliente}${a.nota ? '|' + a.nota : ''}`
@@ -206,7 +325,12 @@ export default function Home() {
       const { isNew, id, operadores: _, unidades: __, cliente, ...data } = a
       return { ...data, fecha, nota: buildNota(a) }
     })
-    const { error } = await supabase.from('asignaciones').insert(filas)
+    let { error } = await supabase.from('asignaciones').insert(filas)
+    let sinColumnas = false
+    if (error && faltanColumnas(error)) {
+      sinColumnas = true
+      ;({ error } = await supabase.from('asignaciones').insert(filas.map(sinColumnasNuevas)))
+    }
     if (error) {
       console.error('Error guardando asignaciones:', error)
       setGuardando(false)
@@ -217,19 +341,29 @@ export default function Home() {
     await cargarGuardadas()
     setRefreshTimeline(x => x + 1)
     setGuardando(false)
-    avisar('✓ Guardado correctamente')
+    cargarHistorialReco()
+    avisar(sinColumnas
+      ? '⚠️ Guardado, pero sin hotel de recolección ni autorización: falta correr el SQL de las columnas nuevas en Supabase.'
+      : '✓ Guardado correctamente', sinColumnas)
   }
 
   async function guardarEdicion() {
     setGuardandoEdicion(true)
     let fallidas = 0
+    let sinColumnas = false
     for (const a of guardadas) {
       const { operadores: _, unidades: __, isNew, cliente, ...data } = a
-      const { error } = await supabase.from('asignaciones').update({
+      const cambios = {
         tipo: data.tipo, destino: data.destino, pax: data.pax,
         hora_inicio: data.hora_inicio, hora_fin: data.hora_fin,
         nota: buildNota(a), operador_id: data.operador_id, unidad_id: data.unidad_id,
-      }).eq('id', data.id)
+        lugar_inicio: data.lugar_inicio || null, autorizacion: data.autorizacion || null,
+      }
+      let { error } = await supabase.from('asignaciones').update(sinColumnas ? sinColumnasNuevas(cambios) : cambios).eq('id', data.id)
+      if (error && faltanColumnas(error)) {
+        sinColumnas = true
+        ;({ error } = await supabase.from('asignaciones').update(sinColumnasNuevas(cambios)).eq('id', data.id))
+      }
       if (error) {
         console.error('Error actualizando asignación', data.id, error)
         fallidas++
@@ -239,6 +373,8 @@ export default function Home() {
     setGuardandoEdicion(false)
     if (fallidas > 0) {
       avisar(`❌ No se guardaron ${fallidas} de ${guardadas.length} asignaciones. Intenta de nuevo.`, true)
+    } else if (sinColumnas) {
+      avisar('⚠️ Cambios guardados, pero sin hotel de recolección ni autorización: falta correr el SQL de las columnas nuevas en Supabase.', true)
     } else {
       avisar('✓ Cambios guardados')
     }
@@ -351,6 +487,7 @@ export default function Home() {
             <div className="space-y-2">
               {guardadas.map(a => (
                 <FilaAsignacion key={a.id} a={a} operadores={operadores} unidades={unidades}
+                  recos={recosPara(a)} onCopiarMensaje={copiarMensaje}
                   onChange={actualizarGuardada} onDelete={(id: string) => eliminarGuardada(id)} />
               ))}
             </div>
@@ -363,6 +500,7 @@ export default function Home() {
             <div className="space-y-2 mb-4">
               {nuevas.map(a => (
                 <FilaAsignacion key={a.id} a={a} operadores={operadores} unidades={unidades}
+                  recos={recosPara(a)}
                   onChange={actualizarNueva} onDelete={(id: string) => eliminarNueva(id)} />
               ))}
             </div>
@@ -400,6 +538,10 @@ const DAY_WIDTH = 96
 const CHUNK_DIAS = 20
 const MAX_DIAS = 240
 const MESES_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
+
+function clienteDe(s: any) {
+  return s?.nota?.startsWith('Cliente:') ? s.nota.split('|')[0].replace('Cliente:', '').trim() : ''
+}
 
 function addDays(fechaStr: string, n: number) {
   const d = new Date(fechaStr + 'T12:00:00')
@@ -596,12 +738,12 @@ function LineaTiempoFijos({ operadoresFijos, refreshKey }: any) {
                           const texto = esDescanso ? '💤 Descanso' : esVacaciones ? '🏖️ Vacaciones' :
                             s.tipo === 'tour' ? `🗺️ ${s.destino || ''}` :
                             s.tipo === 'transfer' ? '🚐 Transfer' :
-                            s.tipo === 'renta' ? '🔑 Renta' :
+                            s.tipo === 'renta' ? `🔑 ${clienteDe(s) || 'Renta'}` :
                             s.tipo === 'local' ? '🏙️ Local' :
                             s.tipo === 'oficina' ? '🏢 Oficina' : s.tipo
                           const titulo = s.tipo === 'tour' ? `${s.destino || ''}${s.pax ? ` (${s.pax} pax)` : ''}` :
                             s.tipo === 'transfer' ? `Transfer${s.hora_inicio ? ' ' + s.hora_inicio : ''}` :
-                            s.tipo === 'renta' ? `Renta ${s.hora_inicio || ''}${s.hora_fin ? '-' + s.hora_fin : ''}` :
+                            s.tipo === 'renta' ? `Renta${clienteDe(s) ? ' · ' + clienteDe(s) : ''} ${s.hora_inicio || ''}${s.hora_fin ? '-' + s.hora_fin : ''}` :
                             s.tipo === 'local' ? (s.destino || 'Local') :
                             s.tipo === 'oficina' ? (s.destino || 'Oficina') : s.tipo
                           return (
