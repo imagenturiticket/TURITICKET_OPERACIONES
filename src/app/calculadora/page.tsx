@@ -6,13 +6,14 @@ const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env
 
 const TOURS_FORANEOS = ['catemaco','tajin','tajín','orizaba','xalapa','jalapa','cempoala','dunas','chachalacas','rafting','jalcomulco','cafe','tour del cafe','tlacotalpan','puebla','veracruz','roca','alvarado']
 const LOCALES = ['san juan','mandinga','local','ulua']
-const TIPOS_SERVICIO = ['tour_foraneo','servicio_local','renta','transfer','transfer_especial','tour_transfer','jornada_8h','descanso','descanso_puebla','vacaciones','permiso_muerte','permiso_accidente','permiso_direccion','falta','oficina','otro']
-const LABEL_TIPO: any = { tour_foraneo:'Tour foráneo', servicio_local:'Servicio local', renta:'Renta', transfer:'Transfer sencillo', transfer_especial:'Transfer especial', tour_transfer:'Tour + Transfer', jornada_8h:'Jornada 8H', descanso:'Descanso', descanso_puebla:'Descanso en Puebla', vacaciones:'Vacaciones', permiso_muerte:'Permiso: muerte familiar', permiso_accidente:'Permiso: accidente grave', permiso_direccion:'Permiso: Dirección General', falta:'Falta', oficina:'Oficina', otro:'Otro' }
+const TIPOS_SERVICIO = ['tour_foraneo','servicio_local','renta','transfer','transfer_especial','tour_transfer','jornada_8h','descanso','descanso_puebla','vacaciones','permiso_excepcional','falta','oficina','otro']
+const LABEL_TIPO: any = { tour_foraneo:'Tour foráneo', servicio_local:'Servicio local', renta:'Renta', transfer:'Transfer sencillo', transfer_especial:'Transfer especial', tour_transfer:'Tour + Transfer', jornada_8h:'Jornada 8H', descanso:'Descanso', descanso_puebla:'Descanso en Puebla', vacaciones:'Vacaciones', permiso_excepcional:'Permiso excepcional', permiso_muerte:'Permiso excepcional', permiso_accidente:'Permiso excepcional', permiso_direccion:'Permiso excepcional', falta:'Falta', oficina:'Oficina', otro:'Otro' }
 // Permisos excepcionales: se pagan como día normal (sueldo del periodo),
 // sin viáticos, sin bono y sin descuento.
-const PERMISOS = ['permiso_muerte','permiso_accidente','permiso_direccion']
-const VIATICOS: any = { permiso_muerte:0, permiso_accidente:0, permiso_direccion:0, tour_foraneo:250, servicio_local:150, renta:450, transfer:0, transfer_especial:0, tour_transfer:450, jornada_8h:0, descanso:0, descanso_puebla:250, vacaciones:0, falta:0, oficina:0, otro:0 }
-const BONO_DERECHO: any = { permiso_muerte:false, permiso_accidente:false, permiso_direccion:false, tour_foraneo:true, servicio_local:false, renta:true, transfer:false, transfer_especial:false, tour_transfer:true, jornada_8h:false, descanso:false, descanso_puebla:false, vacaciones:false, falta:false, oficina:false, otro:false }
+// (las tres claves viejas se conservan solo por si quedó algo guardado con ellas)
+const PERMISOS = ['permiso_excepcional','permiso_muerte','permiso_accidente','permiso_direccion']
+const VIATICOS: any = { permiso_excepcional:0, permiso_muerte:0, permiso_accidente:0, permiso_direccion:0, tour_foraneo:250, servicio_local:150, renta:450, transfer:0, transfer_especial:0, tour_transfer:450, jornada_8h:0, descanso:0, descanso_puebla:250, vacaciones:0, falta:0, oficina:0, otro:0 }
+const BONO_DERECHO: any = { permiso_excepcional:false, permiso_muerte:false, permiso_accidente:false, permiso_direccion:false, tour_foraneo:true, servicio_local:false, renta:true, transfer:false, transfer_especial:false, tour_transfer:true, jornada_8h:false, descanso:false, descanso_puebla:false, vacaciones:false, falta:false, oficina:false, otro:false }
 
 // Tarifas especiales por destino específico (tienen prioridad sobre el viático plano por categoría)
 const VIATICOS_DESTINO: any = { 'PUEBLA': 450, 'DUERME EN PUEBLA': 250, 'DESCANSO EN PUEBLA': 250 }
@@ -74,11 +75,7 @@ function clasificarTipo(tipo: string, destino: string, nota: string): string {
   const n = nota?.toLowerCase().trim() || ''
   if (d.includes('vacacion')) return 'vacaciones'
   if (d.includes('falta')) return 'falta'
-  if (d.includes('permiso')) {
-    if (d.includes('muerte') || d.includes('fallec') || d.includes('defunc')) return 'permiso_muerte'
-    if (d.includes('accidente')) return 'permiso_accidente'
-    if (d.includes('direcc')) return 'permiso_direccion'
-  }
+  if (d.includes('permiso excepcional')) return 'permiso_excepcional'
   if (d.includes('tour + transfer') || n.includes('tour + transfer')) return 'tour_transfer'
   if (t === 'renta' && !d.includes('tour')) return 'renta'
   if (t === 'oficina' || d.includes('oficina') || d.includes('a. oficina')) return 'oficina'
