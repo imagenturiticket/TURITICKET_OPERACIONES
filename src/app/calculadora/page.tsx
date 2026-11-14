@@ -6,14 +6,14 @@ const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env
 
 const TOURS_FORANEOS = ['catemaco','tajin','tajín','orizaba','xalapa','jalapa','cempoala','dunas','chachalacas','rafting','jalcomulco','cafe','tour del cafe','tlacotalpan','puebla','veracruz','roca','alvarado']
 const LOCALES = ['san juan','mandinga','local','ulua']
-const TIPOS_SERVICIO = ['tour_foraneo','servicio_local','renta','transfer','transfer_especial','tour_transfer','jornada_8h','descanso','descanso_puebla','vacaciones','permiso_excepcional','falta','oficina','otro']
-const LABEL_TIPO: any = { tour_foraneo:'Tour foráneo', servicio_local:'Servicio local', renta:'Renta', transfer:'Transfer sencillo', transfer_especial:'Transfer especial', tour_transfer:'Tour + Transfer', jornada_8h:'Jornada 8H', descanso:'Descanso', descanso_puebla:'Descanso en Puebla', vacaciones:'Vacaciones', permiso_excepcional:'Permiso excepcional', permiso_muerte:'Permiso excepcional', permiso_accidente:'Permiso excepcional', permiso_direccion:'Permiso excepcional', falta:'Falta', oficina:'Oficina', otro:'Otro' }
+const TIPOS_SERVICIO = ['tour_foraneo','servicio_local','renta','transfer','transfer_especial','tour_transfer','jornada_8h','descanso','descanso_puebla','vacaciones','permiso_excepcional','permiso','falta','oficina','otro']
+const LABEL_TIPO: any = { tour_foraneo:'Tour foráneo', servicio_local:'Servicio local', renta:'Renta', transfer:'Transfer sencillo', transfer_especial:'Transfer especial', tour_transfer:'Tour + Transfer', jornada_8h:'Jornada 8H', descanso:'Descanso', descanso_puebla:'Descanso en Puebla', vacaciones:'Vacaciones', permiso_excepcional:'Permiso excepcional', permiso:'Permiso (no se paga)', permiso_muerte:'Permiso excepcional', permiso_accidente:'Permiso excepcional', permiso_direccion:'Permiso excepcional', falta:'Falta', oficina:'Oficina', otro:'Otro' }
 // Permisos excepcionales: se pagan como día normal (sueldo del periodo),
 // sin viáticos, sin bono y sin descuento.
 // (las tres claves viejas se conservan solo por si quedó algo guardado con ellas)
 const PERMISOS = ['permiso_excepcional','permiso_muerte','permiso_accidente','permiso_direccion']
-const VIATICOS: any = { permiso_excepcional:0, permiso_muerte:0, permiso_accidente:0, permiso_direccion:0, tour_foraneo:250, servicio_local:150, renta:450, transfer:0, transfer_especial:0, tour_transfer:450, jornada_8h:0, descanso:0, descanso_puebla:250, vacaciones:0, falta:0, oficina:0, otro:0 }
-const BONO_DERECHO: any = { permiso_excepcional:false, permiso_muerte:false, permiso_accidente:false, permiso_direccion:false, tour_foraneo:true, servicio_local:false, renta:true, transfer:false, transfer_especial:false, tour_transfer:true, jornada_8h:false, descanso:false, descanso_puebla:false, vacaciones:false, falta:false, oficina:false, otro:false }
+const VIATICOS: any = { permiso:0, permiso_excepcional:0, permiso_muerte:0, permiso_accidente:0, permiso_direccion:0, tour_foraneo:250, servicio_local:150, renta:450, transfer:0, transfer_especial:0, tour_transfer:450, jornada_8h:0, descanso:0, descanso_puebla:250, vacaciones:0, falta:0, oficina:0, otro:0 }
+const BONO_DERECHO: any = { permiso:false, permiso_excepcional:false, permiso_muerte:false, permiso_accidente:false, permiso_direccion:false, tour_foraneo:true, servicio_local:false, renta:true, transfer:false, transfer_especial:false, tour_transfer:true, jornada_8h:false, descanso:false, descanso_puebla:false, vacaciones:false, falta:false, oficina:false, otro:false }
 
 // Tarifas especiales por destino específico (tienen prioridad sobre el viático plano por categoría)
 const VIATICOS_DESTINO: any = { 'PUEBLA': 450, 'DUERME EN PUEBLA': 250, 'DESCANSO EN PUEBLA': 250 }
@@ -32,6 +32,7 @@ const COLORES_SERVICIO: any = {
   duerme:  { rgb:[234,179,8],   hex:'#eab308', label:'Duerme en Puebla' },
   descpue: { rgb:[167,139,250],  hex:'#a78bfa', label:'Descanso en Puebla' },
   permiso: { rgb:[13,148,136],  hex:'#0d9488', label:'Permiso excepcional' },
+  permisonp: { rgb:[219,39,119], hex:'#db2777', label:'Permiso (no se paga)' },
 }
 
 function claveColor(f: any): string | null {
@@ -42,6 +43,7 @@ function claveColor(f: any): string | null {
   const t = f?.tipo_servicio
   if (t === 'descanso_puebla') return 'descpue'
   if (PERMISOS.includes(t)) return 'permiso'
+  if (t === 'permiso') return 'permisonp'
   if (t === 'tour_foraneo' || t === 'tour_transfer') return 'tour'
   if (t === 'servicio_local') return 'local'
   if (t === 'oficina' || t === 'jornada_8h') return 'oficina'
@@ -76,6 +78,8 @@ function clasificarTipo(tipo: string, destino: string, nota: string): string {
   if (d.includes('vacacion')) return 'vacaciones'
   if (d.includes('falta')) return 'falta'
   if (d.includes('permiso excepcional')) return 'permiso_excepcional'
+  // Permiso normal (y "Pidió día" del Historial): ese día no se paga
+  if (d === 'permiso' || d.includes('pidio dia') || d.includes('pidió día')) return 'permiso'
   if (d.includes('tour + transfer') || n.includes('tour + transfer')) return 'tour_transfer'
   if (t === 'renta' && !d.includes('tour')) return 'renta'
   if (t === 'oficina' || d.includes('oficina') || d.includes('a. oficina')) return 'oficina'
@@ -232,7 +236,8 @@ export default function Calculadora() {
           nota_pago: continua ? 'Renta continúa al día siguiente: la lavada se paga solo el último día' : '',
           pago_base: pagoBase,
           bono: derecho && !sucio && !continua,
-          extra: 0, festivo: 0, descuento: 0, origen: 'historial'
+          // Permiso normal: el día no se paga
+          extra: 0, festivo: 0, descuento: tipoServicio === 'permiso' ? sueldoBase : 0, origen: 'historial'
         })
         nuevos++
       }
@@ -280,11 +285,19 @@ export default function Calculadora() {
         if (valor === 'descanso' && dAct === 'DESCANSO EN PUEBLA') {
           updated.destino = 'DESCANSO'
         }
+        if (valor === 'permiso') {
+          // Permiso normal: el día no se paga, se descuenta un día de sueldo
+          updated.destino = 'PERMISO'
+          updated.extra = 0
+          updated.descuento = sueldoBase
+        } else if (f.tipo_servicio === 'permiso' && (updated.descuento || 0) === sueldoBase) {
+          updated.descuento = 0
+        }
         if (PERMISOS.includes(valor)) {
           updated.destino = 'PERMISO EXCEPCIONAL'
           updated.extra = 0
           updated.descuento = 0
-        } else if (dAct === 'PERMISO EXCEPCIONAL') {
+        } else if (valor !== 'permiso' && (dAct === 'PERMISO EXCEPCIONAL' || dAct === 'PERMISO')) {
           updated.destino = valor === 'descanso' ? 'DESCANSO' : ''
         }
         updated.pago_base = obtenerPagoBase(valor, updated.destino)
@@ -464,7 +477,7 @@ export default function Calculadora() {
     tarjeta(89, 112, 'PERIODO', `${di} de ${MESES_ES[mi-1]} al ${df} de ${MESES_ES[mf-1]} de ${yf}`)
     doc.setTextColor(0,0,0)
 
-    const esTrabajado = (f: any) => !['descanso','vacaciones','falta', ...PERMISOS].includes(f.tipo_servicio)
+    const esTrabajado = (f: any) => !['descanso','vacaciones','falta','permiso', ...PERMISOS].includes(f.tipo_servicio)
 
     autoTable(doc, {
       startY: 42,
@@ -490,7 +503,7 @@ export default function Calculadora() {
           sumFest > 0 ? `$${sumFest}` : '—',
           sumExtra > 0 ? `$${sumExtra}` : '—',
           sumDesc > 0 ? `-$${sumDesc}` : '—',
-          hayTrabajado || sumFest > 0 ? `$${sumTotal}` : '—',
+          hayTrabajado || sumFest > 0 || sumDesc > 0 ? (sumTotal < 0 ? `-$${-sumTotal}` : `$${sumTotal}`) : '—',
         ]
       }),
       styles: { fontSize: fs, cellPadding: pad, valign: 'middle' },
@@ -512,7 +525,10 @@ export default function Calculadora() {
         // sola actividad; un día con dos siempre es día trabajado.
         if (items.length === 1) {
           const row = items[0]
-          if (PERMISOS.includes(row.tipo_servicio)) {
+          if (row.tipo_servicio === 'permiso') {
+            // Permiso normal (no se paga) en rosa
+            data.cell.styles.fillColor = [252,228,238]; data.cell.styles.textColor = [157,23,77]
+          } else if (PERMISOS.includes(row.tipo_servicio)) {
             // Permiso excepcional en verde azulado: día pagado, sin descuento
             data.cell.styles.fillColor = [204,240,236]; data.cell.styles.textColor = [15,110,100]
           } else if (row.tipo_servicio === 'vacaciones') {
@@ -556,7 +572,7 @@ export default function Calculadora() {
     let xl = 15
     const itemsLeyenda: [string, number[]][] = [
       ...['tour','local','oficina','renta','puebla','duerme','descpue'].map(k => [COLORES_SERVICIO[k].label, COLORES_SERVICIO[k].rgb] as [string, number[]]),
-      ['Descanso', [210,210,220]], ['Vacaciones', [212,240,220]], ['Permiso excepcional', [204,240,236]],
+      ['Descanso', [210,210,220]], ['Vacaciones', [212,240,220]], ['Permiso excepcional', [204,240,236]], ['Permiso (no se paga)', [252,228,238]],
     ]
     for (const [label, rgb] of itemsLeyenda) {
       // Si ya no cabe en el renglón, pasa al siguiente
@@ -799,7 +815,7 @@ export default function Calculadora() {
             {filas.length > 0 && (
               <div className="bg-gray-900 rounded-xl overflow-hidden mb-4">
                 <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 pt-3 pb-2 text-[11px] text-gray-500">
-                  {['tour','local','oficina','renta','puebla','duerme','descpue','permiso'].map(k => (
+                  {['tour','local','oficina','renta','puebla','duerme','descpue','permiso','permisonp'].map(k => (
                     <span key={k} className="flex items-center gap-1.5">
                       <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: COLORES_SERVICIO[k].hex }} />
                       {COLORES_SERVICIO[k].label}
@@ -834,6 +850,7 @@ export default function Calculadora() {
                             f.tipo_servicio==='descanso'?'bg-gray-800 opacity-60':
                             f.tipo_servicio==='vacaciones'?'bg-blue-950 opacity-70':
                             PERMISOS.includes(f.tipo_servicio)?'bg-teal-950':
+                            f.tipo_servicio==='permiso'?'bg-pink-950':
                             f.tipo_servicio==='falta'?'bg-red-950':
                             esDoble?'bg-indigo-950/40':
                             i%2===0?'':'bg-gray-950'
@@ -867,7 +884,7 @@ export default function Calculadora() {
                             <td className="px-3 py-2 text-center">
                               <input type="number" value={f.descuento||0} onChange={e => actualizarFila(i,'descuento',parseFloat(e.target.value)||0)} className="bg-gray-800 border border-gray-700 rounded px-1 py-1 text-xs text-white w-14 text-center" />
                             </td>
-                            <td className="px-3 py-2 text-center font-bold text-green-400">{esInactivo && !f.festivo?'—':`$${totalFila(f)}`}</td>
+                            <td className="px-3 py-2 text-center font-bold text-green-400">{esInactivo && !f.festivo?'—':(totalFila(f) < 0 ? <span className="text-pink-400">-${-totalFila(f)}</span> : `$${totalFila(f)}`)}</td>
                             <td className="px-3 py-2"><button onClick={() => eliminarFila(i)} className="text-gray-500 hover:text-red-400">×</button></td>
                           </tr>
                         )
