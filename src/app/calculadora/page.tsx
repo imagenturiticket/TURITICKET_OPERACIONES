@@ -7,7 +7,7 @@ const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env
 const TOURS_FORANEOS = ['catemaco','tajin','tajín','orizaba','xalapa','jalapa','cempoala','dunas','chachalacas','rafting','jalcomulco','cafe','tour del cafe','tlacotalpan','puebla','veracruz','roca','alvarado']
 const LOCALES = ['san juan','mandinga','local','ulua']
 const TIPOS_SERVICIO = ['tour_foraneo','servicio_local','renta','transfer','transfer_especial','tour_transfer','jornada_8h','descanso','descanso_puebla','vacaciones','permiso_excepcional','permiso','falta','oficina','otro']
-const LABEL_TIPO: any = { tour_foraneo:'Tour foráneo', servicio_local:'Servicio local', renta:'Renta', transfer:'Transfer sencillo', transfer_especial:'Transfer especial', tour_transfer:'Tour + Transfer', jornada_8h:'Jornada 8H', descanso:'Descanso', descanso_puebla:'Descanso en Puebla', vacaciones:'Vacaciones', permiso_excepcional:'Permiso excepcional', permiso:'Permiso', permiso_muerte:'Permiso excepcional', permiso_accidente:'Permiso excepcional', permiso_direccion:'Permiso excepcional', falta:'Falta', oficina:'Oficina', otro:'Otro' }
+const LABEL_TIPO: any = { tour_foraneo:'Tour foráneo', servicio_local:'Servicio local', renta:'Renta', transfer:'Transfer sencillo', transfer_especial:'Transfer especial', tour_transfer:'Tour + Transfer', jornada_8h:'Jornada 8H', descanso:'Descanso', descanso_puebla:'Descanso en Puebla', vacaciones:'Vacaciones', permiso_excepcional:'Permiso excepcional (LUTO)', permiso:'Permiso', permiso_muerte:'Permiso excepcional (LUTO)', permiso_accidente:'Permiso excepcional (LUTO)', permiso_direccion:'Permiso excepcional (LUTO)', falta:'Falta', oficina:'Oficina', otro:'Otro' }
 // Permisos excepcionales: se pagan como día normal (sueldo del periodo),
 // sin viáticos, sin bono y sin descuento.
 // (las tres claves viejas se conservan solo por si quedó algo guardado con ellas)
@@ -31,7 +31,7 @@ const COLORES_SERVICIO: any = {
   puebla:  { rgb:[126,34,206],  hex:'#7e22ce', label:'Puebla' },
   duerme:  { rgb:[234,179,8],   hex:'#eab308', label:'Duerme en Puebla' },
   descpue: { rgb:[167,139,250],  hex:'#a78bfa', label:'Descanso en Puebla' },
-  permiso: { rgb:[13,148,136],  hex:'#0d9488', label:'Permiso excepcional' },
+  permiso: { rgb:[13,148,136],  hex:'#0d9488', label:'Permiso excepcional (LUTO)' },
   permisonp: { rgb:[219,39,119], hex:'#db2777', label:'Permiso' },
 }
 
@@ -294,10 +294,10 @@ export default function Calculadora() {
           updated.descuento = 0
         }
         if (PERMISOS.includes(valor)) {
-          updated.destino = 'PERMISO EXCEPCIONAL'
+          updated.destino = 'PERMISO EXCEPCIONAL (LUTO)'
           updated.extra = 0
           updated.descuento = 0
-        } else if (valor !== 'permiso' && (dAct === 'PERMISO EXCEPCIONAL' || dAct === 'PERMISO')) {
+        } else if (valor !== 'permiso' && (dAct.startsWith('PERMISO EXCEPCIONAL') || dAct === 'PERMISO')) {
           updated.destino = valor === 'descanso' ? 'DESCANSO' : ''
         }
         updated.pago_base = obtenerPagoBase(valor, updated.destino)
@@ -572,7 +572,7 @@ export default function Calculadora() {
     let xl = 15
     const itemsLeyenda: [string, number[]][] = [
       ...['tour','local','oficina','renta','puebla','duerme','descpue'].map(k => [COLORES_SERVICIO[k].label, COLORES_SERVICIO[k].rgb] as [string, number[]]),
-      ['Descanso', [210,210,220]], ['Vacaciones', [212,240,220]], ['Permiso excepcional', [204,240,236]], ['Permiso', [252,228,238]],
+      ['Descanso', [210,210,220]], ['Vacaciones', [212,240,220]], ['Permiso excepcional (LUTO)', [204,240,236]], ['Permiso', [252,228,238]],
     ]
     for (const [label, rgb] of itemsLeyenda) {
       // Si ya no cabe en el renglón, pasa al siguiente
