@@ -516,7 +516,7 @@ export default function Calculadora() {
     autoTable(doc, {
       startY: 42,
       margin: { left: 15, right: 15 },
-      head: [['Fecha','Unidad','Destino','Tipo','Viát.','Bono','Festivo','Extra','Desc.','Total']],
+      head: [['Fecha','Unidad','Destino','Tipo','Viát.','Bono','Fest.','Extra','Desc.','Total']],
       body: grupos.map(g => {
         const items = g.items
         const sumViat = items.reduce((s: number, f: any) => s + (esTrabajado(f) ? (f.pago_base||0) : 0), 0)
@@ -535,7 +535,9 @@ export default function Calculadora() {
           hayTrabajado && sumViat > 0 ? `$${sumViat}` : '—',
           conDerechoBono ? (sumBono > 0 ? `$${sumBono}` : '—') : '—',
           sumFest > 0 ? `$${sumFest}` : '—',
-          sumExtra > 0 ? `$${sumExtra}` : '—',
+          sumExtra > 0
+            ? [`$${sumExtra}`, ...items.filter((f: any) => (f.extra || 0) !== 0 && f.concepto_extra).map((f: any) => f.concepto_extra)].join('\n')
+            : '—',
           sumDesc > 0 ? `-$${sumDesc}` : '—',
           hayTrabajado || sumFest > 0 || sumDesc > 0 ? (sumTotal < 0 ? `-$${-sumTotal}` : `$${sumTotal}`) : '—',
         ]
@@ -545,11 +547,11 @@ export default function Calculadora() {
       alternateRowStyles: { fillColor: [248,249,252] },
       tableLineColor: [225,229,236], tableLineWidth: 0.1,
       columnStyles: {
-        0:{cellWidth:43}, 1:{cellWidth:18}, 2:{cellWidth:22},
+        0:{cellWidth:34}, 1:{cellWidth:17}, 2:{cellWidth:22},
         3:{cellWidth:25, cellPadding:{ top:pad, bottom:pad, left:5.2, right:pad }},
         4:{cellWidth:12,halign:'center'}, 5:{cellWidth:12,halign:'center'},
-        6:{cellWidth:14,halign:'center'}, 7:{cellWidth:12,halign:'center'},
-        8:{cellWidth:12,halign:'center'}, 9:{cellWidth:16,halign:'right'},
+        6:{cellWidth:12,halign:'center'}, 7:{cellWidth:26,halign:'center'},
+        8:{cellWidth:12,halign:'center'}, 9:{cellWidth:14,halign:'right'},
       },
       didParseCell: (data: any) => {
         const g = grupos[data.row.index]
@@ -625,21 +627,6 @@ export default function Calculadora() {
       doc.setTextColor(0,0,0)
       y += 3
     }
-    // Detalle de los extras por día (lavado, taxi, reposición de gastos...)
-    const conExtra = filas.filter((f: any) => (f.extra || 0) !== 0)
-    if (conExtra.length) {
-      doc.setFontSize(7); doc.setFont('helvetica','bold'); doc.setTextColor(...NAVY)
-      doc.text('Extras por día:', 15, y + 1)
-      doc.setFont('helvetica','normal'); doc.setTextColor(60,65,75)
-      const textos = conExtra.map((f: any) => `${fechaCorta(f.fecha)}: $${(f.extra||0).toLocaleString()} ${f.concepto_extra ? '— ' + f.concepto_extra : '— sin concepto'}`)
-      // Se acomodan en dos columnas para no ocupar mucho alto
-      textos.forEach((t: string, k: number) => {
-        const col = k % 2, fila = Math.floor(k / 2)
-        doc.text(t, 36 + col * 84, y + 1 + fila * 3.6, { maxWidth: 82 })
-      })
-      doc.setTextColor(0,0,0)
-      y += 3 + Math.ceil(textos.length / 2) * 3.6
-    }
 
     // ---------- Resumen ----------
     // Las líneas se acomodan una debajo de otra con un contador,
@@ -664,7 +651,7 @@ export default function Calculadora() {
     // para no empujar las firmas fuera de la hoja.
     const espLinea = lineas.length > 8 ? 5.2 : lineas.length > 6 ? 5.8 : 6.5
     const fsResumen = lineas.length > 8 ? 7.5 : 8.5
-    const altoCaja = Math.max(46, 14 + lineas.length * espLinea)
+    const altoCaja = Math.max(40, 14 + lineas.length * espLinea)
     doc.setFillColor(...GRIS)
     doc.roundedRect(15, y, 186, altoCaja, 3, 3, 'F')
     doc.setFillColor(...ROJO)
@@ -737,7 +724,8 @@ export default function Calculadora() {
     // Última defensa: si de plano no cabe, se baja lo más posible
     // en la misma hoja antes de partir a una segunda.
     const ALTO_FIRMAS = 30
-    if (y + ALTO_FIRMAS > 270) y = 270 - ALTO_FIRMAS
+    // Si ya no caben, las firmas pasan a una segunda hoja (nunca se enciman)
+    if (y + ALTO_FIRMAS > 272) { doc.addPage(); y = 20 }
     doc.setDrawColor(220,225,233)
     doc.setLineWidth(0.3)
     doc.roundedRect(15, y, 186, ALTO_FIRMAS, 3, 3, 'S')
