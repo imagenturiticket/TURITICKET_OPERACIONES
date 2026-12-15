@@ -415,7 +415,8 @@ export default function Calculadora() {
       pago_id: pago.id, asignacion_id: f.asignacion_id, fecha: f.fecha,
       operador_id: operadorId, unidad_nombre: f.unidad_nombre, destino: f.destino,
       tipo_servicio: f.tipo_servicio, pax: f.pax,
-      nota_original: f.nota_original, nota_pago: f.nota_pago,
+      nota_original: f.nota_original,
+      nota_pago: [f.nota_pago, (f.extra||0) !== 0 && f.concepto_extra ? `Extra $${f.extra}: ${f.concepto_extra}` : ''].filter(Boolean).join(' | '),
       pago_base: f.pago_base, bono_limpieza: f.bono?100:0, bono_puntualidad: 0,
       viaticos: 0, extra: (f.extra||0)+(f.festivo||0), descuento: f.descuento,
       total_dia: totalFila(f), origen: f.origen
@@ -623,6 +624,21 @@ export default function Calculadora() {
       doc.text('Rentas de varios días con el mismo cliente: el bono de puntualidad y limpieza se paga una sola vez, el último día.', 15, y - 1)
       doc.setTextColor(0,0,0)
       y += 3
+    }
+    // Detalle de los extras por día (lavado, taxi, reposición de gastos...)
+    const conExtra = filas.filter((f: any) => (f.extra || 0) !== 0)
+    if (conExtra.length) {
+      doc.setFontSize(7); doc.setFont('helvetica','bold'); doc.setTextColor(...NAVY)
+      doc.text('Extras por día:', 15, y + 1)
+      doc.setFont('helvetica','normal'); doc.setTextColor(60,65,75)
+      const textos = conExtra.map((f: any) => `${fechaCorta(f.fecha)}: $${(f.extra||0).toLocaleString()} ${f.concepto_extra ? '— ' + f.concepto_extra : '— sin concepto'}`)
+      // Se acomodan en dos columnas para no ocupar mucho alto
+      textos.forEach((t: string, k: number) => {
+        const col = k % 2, fila = Math.floor(k / 2)
+        doc.text(t, 36 + col * 84, y + 1 + fila * 3.6, { maxWidth: 82 })
+      })
+      doc.setTextColor(0,0,0)
+      y += 3 + Math.ceil(textos.length / 2) * 3.6
     }
 
     // ---------- Resumen ----------
@@ -947,7 +963,16 @@ export default function Calculadora() {
                               <input type="number" value={f.festivo||0} onChange={e => actualizarFila(i,'festivo',parseFloat(e.target.value)||0)} className="bg-gray-800 border border-gray-700 rounded px-1 py-1 text-xs text-yellow-300 w-16 text-center" />
                             </td>
                             <td className="px-3 py-2 text-center">
-                              {!esInactivo ? <input type="number" value={f.extra||0} onChange={e => actualizarFila(i,'extra',parseFloat(e.target.value)||0)} className="bg-gray-800 border border-gray-700 rounded px-1 py-1 text-xs text-white w-14 text-center" /> : <span className="text-gray-600">—</span>}
+                              {!esInactivo ? (
+                                <div className="flex flex-col items-center gap-1">
+                                  <input type="number" value={f.extra||0} onChange={e => actualizarFila(i,'extra',parseFloat(e.target.value)||0)} className="bg-gray-800 border border-gray-700 rounded px-1 py-1 text-xs text-white w-14 text-center" />
+                                  {(f.extra||0) !== 0 && (
+                                    <input type="text" placeholder="¿De qué?" value={f.concepto_extra||''} onChange={e => actualizarFila(i,'concepto_extra',e.target.value)}
+                                      title="Concepto del extra (ej. lavado de camioneta, taxi, reposición de gasto)"
+                                      className="bg-gray-800 border border-emerald-800 rounded px-1 py-0.5 text-[11px] text-emerald-200 w-28" />
+                                  )}
+                                </div>
+                              ) : <span className="text-gray-600">—</span>}
                             </td>
                             <td className="px-3 py-2 text-center">
                               <input type="number" value={f.descuento||0} onChange={e => actualizarFila(i,'descuento',parseFloat(e.target.value)||0)} className="bg-gray-800 border border-gray-700 rounded px-1 py-1 text-xs text-white w-14 text-center" />
