@@ -1,7 +1,9 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Fragment } from 'react'
 import { createClient } from '@supabase/supabase-js'
+import { FIJOS, ordenarOperadores } from '@/lib/operadores'
+import { calcularDescansos, claseDeRegistros, fechaCorta, DESCANSOS_POR_QUINCENA } from '@/lib/descansos'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -16,7 +18,6 @@ const TIPO_COLOR: any = {
   oficina:  { bg: 'bg-gray-700',   text: 'text-gray-300',   label: 'Oficina' },
 }
 
-const FIJOS = ['Rafa', 'Chema', 'Hector', 'Hervert', 'Alfonso']
 
 // Días que se capturan desde esta pantalla. Todos se guardan como
 // tipo 'local' en asignaciones, cambiando solo el destino.
@@ -428,7 +429,7 @@ export default function Historial() {
 
     if (error || errOps || errUnis) console.error('Error cargando historial:', error || errOps || errUnis)
     setErrorCarga(error || errOps || errUnis ? 'No se pudo cargar el historial de este mes; lo que ves puede estar incompleto. Recarga la página.' : '')
-    if (ops) setOperadores(ops)
+    if (ops) setOperadores(ordenarOperadores(ops))
     if (unis) setUnidades(unis)
     if (asig) setAsignaciones(asig)
     setLoading(false)
@@ -453,15 +454,27 @@ export default function Historial() {
 
   const esFijo = (nombre: string) => FIJOS.includes(nombre)
 
-  const conteoOperador = (operadorId: string) => {
+  const conteoOperador = (operadorId: string, nombre: string) => {
     const asig = asignaciones.filter(a => a.operador_id === operadorId)
+    // Vacaciones, faltas, permisos y descansos se guardan como tipo "local";
+    // no deben sumarse como locales.
+    const esDia = (a: any) => /descanso|vacacion|falta|pidi|permiso/i.test(a.destino || '')
+    let descansos = 0, trabajados = 0
+    for (const d of dias) {
+      if (d > hoy) break
+      const regs = asig.filter(a => a.fecha === d)
+      if (!esFijo(nombre) && regs.length === 0) continue
+      const c = claseDeRegistros(regs)
+      if (c === 'descanso') descansos++
+      if (c === 'trabajo') trabajados++
+    }
     return {
       tours:     asig.filter(a => a.tipo === 'tour').length,
       transfers: asig.filter(a => a.tipo === 'transfer').length,
       rentas:    asig.filter(a => a.tipo === 'renta').length,
-      locales:   asig.filter(a => a.tipo === 'local').length,
-      descansos: asig.filter(a => a.destino?.toLowerCase().includes('descanso')).length,
-      total:     asig.length,
+      locales:   asig.filter(a => a.tipo === 'local' && !esDia(a)).length,
+      descansos,
+      total:     trabajados,
     }
   }
 
@@ -532,9 +545,9 @@ export default function Historial() {
           <>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-8">
               {operadores.map(op => {
-                const c = conteoOperador(op.id)
+                const c = conteoOperador(op.id, op.nombre)
                 return (
-                  <div key={op.id} className="bg-gray-900 rounded-xl p-3 text-sm">
+                  <div key={op.id} className={`bg-gray-900 rounded-xl p-3 text-sm ${esFijo(op.nombre) ? '' : 'opacity-60'}`}>
                     <div className="font-semibold mb-2">{op.nombre}</div>
                     <div className="text-purple-300">Tours <span className="font-bold">{c.tours}</span></div>
                     <div className="text-blue-300">Transfers <span className="font-bold">{c.transfers}</span></div>
@@ -542,7 +555,7 @@ export default function Historial() {
                     <div className="text-green-300">Locales <span className="font-bold">{c.locales}</span></div>
                     <div className="text-gray-400">Descansos <span className="font-bold">{c.descansos}</span></div>
                     <div className="mt-2 pt-2 border-t border-gray-700 text-gray-200">
-                      Total <span className="font-bold">{c.total}</span> días
+                      Trabajó <span className="font-bold">{c.total}</span> días
                     </div>
                   </div>
                 )
@@ -576,7 +589,15 @@ export default function Historial() {
                 </thead>
                 <tbody>
                   {operadores.map((op, i) => (
-                    <tr key={op.id} className={i % 2 === 0 ? 'bg-gray-950' : 'bg-gray-900'}>
+                    <Fragment key={op.id}>
+                    {!esFijo(op.nombre) && (i === 0 || esFijo(operadores[i - 1].nombre)) && (
+                      <tr>
+                        <td colSpan={dias.length + 1} className="pt-4 pb-1 px-2 text-[11px] uppercase tracking-wide text-gray-500 sticky left-0">
+                          Respaldo y externos
+                        </td>
+                      </tr>
+                    )}
+                    <tr className={`${i % 2 === 0 ? 'bg-gray-950' : 'bg-gray-900'} ${esFijo(op.nombre) ? '' : 'opacity-60'}`}>
                       <td className="px-2 py-1 font-medium sticky left-0 z-10 bg-inherit">{op.nombre}</td>
                       {dias.map(d => {
                         const servicios = serviciosPorOperadorDia(op.id, d)
@@ -629,10 +650,13 @@ export default function Historial() {
                         )
                       })}
                     </tr>
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
             </div>
+
+            <SaldoDescansosPanel operadores={operadores.filter(op => esFijo(op.nombre))} refresco={asignaciones} />
           </>
         )}
       </div>
@@ -652,6 +676,112 @@ export default function Historial() {
           onGuardado={alGuardar}
         />
       )}
+    </div>
+  )
+}
+
+
+// ── Saldo de descansos por quincena (solo operadores de planta) ─────────────
+const CLAVE_DESDE = 'tt-descansos-desde'
+
+function SaldoDescansosPanel({ operadores, refresco }: any) {
+  const hoy = new Date().toISOString().split('T')[0]
+  const [desde, setDesde] = useState('2026-12-01')
+  const [registros, setRegistros] = useState<any[]>([])
+  const [abierto, setAbierto] = useState<string | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    try { const g = localStorage.getItem(CLAVE_DESDE); if (g) setDesde(g) } catch {}
+  }, [])
+
+  const ids = operadores.map((o: any) => o.id).join(',')
+
+  useEffect(() => {
+    if (!ids) return
+    let vivo = true
+    supabase.from('asignaciones')
+      .select('fecha, tipo, destino, operador_id')
+      .in('operador_id', ids.split(','))
+      .gte('fecha', desde).lte('fecha', hoy)
+      .then(({ data, error }) => {
+        if (!vivo) return
+        if (error) { console.error('Error cargando descansos:', error); setError('No se pudo calcular el saldo de descansos.'); return }
+        setError(''); setRegistros(data || [])
+      })
+    return () => { vivo = false }
+  }, [desde, ids, refresco])
+
+  function cambiarDesde(v: string) {
+    setDesde(v)
+    try { localStorage.setItem(CLAVE_DESDE, v) } catch {}
+  }
+
+  return (
+    <div className="mt-8 bg-gray-900 rounded-xl p-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+        <div>
+          <h2 className="text-base font-semibold">🛌 Saldo de descansos</h2>
+          <p className="text-xs text-gray-400">
+            {DESCANSOS_POR_QUINCENA} descansos por quincena. Lo que falte se repone después; los descansos de más se acumulan y cubren quincenas futuras.
+          </p>
+        </div>
+        <label className="text-xs text-gray-400">
+          Contar desde
+          <input type="date" value={desde} max={hoy} onChange={e => e.target.value && cambiarDesde(e.target.value)}
+            className="ml-2 bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-sm text-white" />
+        </label>
+      </div>
+      {error && <p className="text-sm text-red-300 mb-3">{error}</p>}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {operadores.map((op: any) => {
+          const r = calcularDescansos(registros.filter(x => x.operador_id === op.id), desde, hoy)
+          const enCurso = r.quincenas.find(q => q.enCurso)
+          const estado = r.debe.length
+            ? { clase: 'border-amber-700 bg-amber-950/40', texto: `Se le ${r.debe.length === 1 ? 'debe 1 descanso' : `deben ${r.debe.length} descansos`}`, detalle: `De la quincena ${r.debe.join(', ')}` }
+            : r.deMas.length
+              ? { clase: 'border-sky-700 bg-sky-950/40', texto: `Tiene ${r.deMas.length} descanso${r.deMas.length === 1 ? '' : 's'} de más`, detalle: `Del ${r.deMas.map(fechaCorta).join(', ')} · se descuentan de quincenas en que descanse menos` }
+              : { clase: 'border-emerald-800 bg-emerald-950/30', texto: 'Al corriente', detalle: 'Sin descansos pendientes ni de más' }
+          const verDetalle = abierto === op.id
+          return (
+            <div key={op.id} className={`rounded-xl border p-3 ${estado.clase}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-semibold">{op.nombre}</div>
+                  <div className="text-sm font-medium">{estado.texto}</div>
+                  <div className="text-[11px] text-gray-400">{estado.detalle}</div>
+                </div>
+                {enCurso && (
+                  <div className="text-right text-[11px] text-gray-400 shrink-0">
+                    Quincena en curso ({enCurso.etiqueta})
+                    <div className="text-sm text-white font-semibold">{enCurso.descansos.length} de {enCurso.requeridos}</div>
+                  </div>
+                )}
+              </div>
+              <button onClick={() => setAbierto(verDetalle ? null : op.id)} className="mt-2 text-[11px] text-indigo-300 hover:text-indigo-200">
+                {verDetalle ? 'Ocultar detalle' : 'Ver detalle por quincena'}
+              </button>
+              {verDetalle && (
+                <div className="mt-2 space-y-2">
+                  {r.quincenas.map(q => (
+                    <div key={q.inicio} className="text-xs bg-gray-950/60 rounded-lg p-2">
+                      <div className="flex justify-between">
+                        <span className="font-medium">{q.etiqueta}{q.enCurso ? ' (en curso)' : ''}</span>
+                        <span className={q.descansos.length < q.requeridos && !q.enCurso ? 'text-amber-300' : q.descansos.length > q.requeridos ? 'text-sky-300' : 'text-gray-300'}>
+                          {q.descansos.length} de {q.requeridos}
+                        </span>
+                      </div>
+                      <div className="text-gray-500">{q.descansos.length ? 'Descansó: ' + q.descansos.map(fechaCorta).join(', ') : 'Sin descansos'}</div>
+                      {q.movimientos.map((m, i) => <div key={i} className="text-gray-300">• {m}</div>)}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }

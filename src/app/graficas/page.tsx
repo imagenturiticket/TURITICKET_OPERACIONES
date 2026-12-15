@@ -1,11 +1,11 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { createClient } from '@supabase/supabase-js'
+import { FIJOS, ordenarOperadores } from '@/lib/operadores'
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
 
 const TIPOS = ['tour', 'transfer', 'renta', 'local', 'oficina']
-const FIJOS = ['Rafa', 'Chema', 'Hector', 'Hervert', 'Alfonso']
 
 const COLORES: any = {
   tour:     { bar: 'bg-purple-500', text: 'text-purple-400', light: 'bg-purple-900' },
@@ -41,7 +41,7 @@ export default function Graficas() {
     const { data: unis, error: e2 } = await supabase.from('unidades').select('*').eq('activo', true).order('nombre')
     const { data: asig, error: e3 } = await supabase.from('asignaciones').select('*, operadores(nombre), unidades(nombre)').gte('fecha', inicio).lte('fecha', fin)
 
-    if (ops) setOperadores(ops)
+    if (ops) setOperadores(ordenarOperadores(ops))
     if (unis) setUnidades(unis)
     if (asig) setAsignaciones(asig)
     if (e1 || e2 || e3) console.error('Error cargando gráficas:', e1 || e2 || e3)

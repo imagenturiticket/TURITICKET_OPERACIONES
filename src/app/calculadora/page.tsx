@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { createClient } from '@supabase/supabase-js'
+import { ordenarOperadores } from '@/lib/operadores'
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
 
@@ -106,6 +107,7 @@ export default function Calculadora() {
   const [fechaFin, setFechaFin] = useState('')
   const [filas, setFilas] = useState<any[]>([])
   const [descuentosEsp, setDescuentosEsp] = useState<any[]>([])
+  const [extrasEsp, setExtrasEsp] = useState<any[]>([])
   const [sueldoBase, setSueldoBase] = useState(315)
   const [diasPeriodo, setDiasPeriodo] = useState(15)
   const [pagoTransferencia, setPagoTransferencia] = useState(0)
@@ -132,7 +134,7 @@ export default function Calculadora() {
     const { data: ops, error: errOps } = await supabase.from('operadores').select('*').eq('activo', true).order('nombre')
     const { data: tar, error: errTar } = await supabase.from('tarifas').select('*').order('tipo')
     const { data: pags, error: errPags } = await supabase.from('pagos_operador').select('*, operadores(nombre)').order('created_at', { ascending: false }).limit(30)
-    if (ops) setOperadores(ops)
+    if (ops) setOperadores(ordenarOperadores(ops))
     if (tar) setTarifas(tar)
     if (pags) setPagosGuardados(pags)
     if (errOps || errTar || errPags) {
@@ -146,12 +148,13 @@ export default function Calculadora() {
   // datos de dos personas. El periodo y el sueldo base se conservan.
   function cambiarOperador(nuevoId: string) {
     if (nuevoId === operadorId) return
-    const hayCaptura = filas.length > 0 || descuentosEsp.length > 0 ||
+    const hayCaptura = filas.length > 0 || descuentosEsp.length > 0 || extrasEsp.length > 0 ||
       pagoTransferencia > 0 || pagoEfectivo > 0 || notaPago.trim() !== ''
-    if (hayCaptura && !confirm('Al cambiar de operador se vacía la tabla de servicios, los descuentos especiales y el registro de pago. ¿Continuar?')) return
+    if (hayCaptura && !confirm('Al cambiar de operador se vacía la tabla de servicios, los extras, los descuentos especiales y el registro de pago. ¿Continuar?')) return
     setOperadorId(nuevoId)
     setFilas([])
     setDescuentosEsp([])
+    setExtrasEsp([])
     setPagoTransferencia(0)
     setPagoEfectivo(0)
     setNotaPago('')
@@ -323,6 +326,17 @@ export default function Calculadora() {
     }])
   }
 
+  // ---------- Extras (se suman al total) ----------
+  function agregarExtraEsp() {
+    setExtrasEsp(prev => [...prev, { id: 'ex-' + Date.now() + '-' + prev.length, concepto: '', monto: 0 }])
+  }
+  function actualizarExtraEsp(id: string, campo: string, valor: any) {
+    setExtrasEsp(prev => prev.map(d => d.id === id ? { ...d, [campo]: valor } : d))
+  }
+  function eliminarExtraEsp(id: string) {
+    setExtrasEsp(prev => prev.filter(d => d.id !== id))
+  }
+
   // ---------- Descuentos especiales ----------
   function agregarDescuentoEsp() {
     setDescuentosEsp(prev => [...prev, { id: 'de-' + Date.now() + '-' + prev.length, concepto: '', monto: 0 }])
@@ -359,12 +373,14 @@ export default function Calculadora() {
   const totalFestivos = filas.reduce((s,f) => s+(f.festivo||0), 0)
   const totalDescuentos = filas.reduce((s,f) => s+(f.descuento||0), 0)
   const totalDescEsp = descuentosEsp.reduce((s,d) => s+(parseFloat(d.monto)||0), 0)
+  const totalExtrasEsp = extrasEsp.reduce((s,d) => s+(parseFloat(d.monto)||0), 0)
   const sueldoTotal = sueldoBase * diasPeriodo
-  const totalPagar = subtotalServicios + totalBonos + totalExtras + totalFestivos - totalDescuentos - totalDescEsp + sueldoTotal
+  const totalPagar = subtotalServicios + totalBonos + totalExtras + totalExtrasEsp + totalFestivos - totalDescuentos - totalDescEsp + sueldoTotal
   const totalPagado = pagoTransferencia + pagoEfectivo
   const saldoPendiente = totalPagar - totalPagado
 
   const descEspValidos = descuentosEsp.filter(d => (parseFloat(d.monto)||0) > 0)
+  const extrasEspValidos = extrasEsp.filter(d => (parseFloat(d.monto)||0) > 0)
 
   async function guardarPago() {
     if (!operadorId || !fechaInicio || !fechaFin || filas.length === 0) {
@@ -377,12 +393,15 @@ export default function Calculadora() {
     const resumenDescEsp = descEspValidos.length
       ? 'Desc. especiales: ' + descEspValidos.map(d => `${d.concepto || 'sin concepto'} $${parseFloat(d.monto)||0}`).join('; ')
       : ''
-    const notasFinales = [notaPago, resumenDescEsp].filter(Boolean).join(' | ')
+    const resumenExtrasEsp = extrasEspValidos.length
+      ? 'Extras: ' + extrasEspValidos.map(d => `${d.concepto || 'sin concepto'} $${parseFloat(d.monto)||0}`).join('; ')
+      : ''
+    const notasFinales = [notaPago, resumenExtrasEsp, resumenDescEsp].filter(Boolean).join(' | ')
 
     const { data: pago, error } = await supabase.from('pagos_operador').insert({
       operador_id: operadorId, fecha_inicio: fechaInicio, fecha_fin: fechaFin,
       subtotal_servicios: subtotalServicios, total_viaticos: 0,
-      total_bonos: totalBonos, total_extras: totalExtras + totalFestivos,
+      total_bonos: totalBonos, total_extras: totalExtras + totalFestivos + totalExtrasEsp,
       total_descuentos: totalDescuentos + totalDescEsp,
       total_a_pagar: totalPagar, pago_transferencia: pagoTransferencia,
       pago_efectivo: pagoEfectivo, total_pagado: totalPagado,
@@ -602,6 +621,10 @@ export default function Calculadora() {
     if (totalFestivos>0) lineas.push({ etiqueta:'Días festivos:', valor:`$${totalFestivos.toLocaleString()}`, color:[180,140,0] })
     if (totalExtras>0) lineas.push({ etiqueta:'Extras:', valor:`$${totalExtras.toLocaleString()}` })
     if (totalDescuentos>0) lineas.push({ etiqueta:'Descuentos por día:', valor:`-$${totalDescuentos.toLocaleString()}`, color:[200,50,50] })
+    for (const d of extrasEspValidos) {
+      const m = parseFloat(d.monto)||0
+      lineas.push({ etiqueta:`Extra — ${d.concepto || 'sin concepto'}:`, valor:`$${m.toLocaleString()}`, color:[30,150,70] })
+    }
     for (const d of descEspValidos) {
       const m = parseFloat(d.monto)||0
       lineas.push({ etiqueta:`Desc. especial — ${d.concepto || 'sin concepto'}:`, valor:`-$${m.toLocaleString()}`, color:[200,50,50] })
@@ -902,6 +925,49 @@ export default function Calculadora() {
               <div className="bg-gray-900 rounded-xl p-5 mb-4">
                 <div className="flex items-center justify-between mb-3">
                   <div>
+                    <h3 className="text-sm font-medium text-gray-300">Extras</h3>
+                    <p className="text-[11px] text-gray-500">Apoyos, compensaciones, horas extra... se suman al total</p>
+                  </div>
+                  <button onClick={agregarExtraEsp} className="bg-gray-700 hover:bg-gray-600 px-3 py-1.5 rounded-lg text-xs font-medium">
+                    + Agregar extra
+                  </button>
+                </div>
+                {extrasEsp.length === 0 ? (
+                  <p className="text-xs text-gray-600">Sin extras en este periodo.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {extrasEsp.map(d => (
+                      <div key={d.id} className="flex gap-2 items-center">
+                        <input
+                          type="text"
+                          placeholder="Concepto (ej. horas extra, apoyo, compensación)"
+                          value={d.concepto}
+                          onChange={e => actualizarExtraEsp(d.id, 'concepto', e.target.value)}
+                          className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white"
+                        />
+                        <span className="text-gray-500">$</span>
+                        <input
+                          type="number"
+                          value={d.monto}
+                          onChange={e => actualizarExtraEsp(d.id, 'monto', parseFloat(e.target.value)||0)}
+                          className="w-28 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-green-300 text-right"
+                        />
+                        <button onClick={() => eliminarExtraEsp(d.id)} className="text-gray-500 hover:text-red-400 px-1 text-lg">×</button>
+                      </div>
+                    ))}
+                    <div className="flex justify-between text-sm pt-2 border-t border-gray-700 text-green-400">
+                      <span>Total extras</span>
+                      <span className="font-bold">${totalExtrasEsp.toLocaleString()}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {filas.length > 0 && (
+              <div className="bg-gray-900 rounded-xl p-5 mb-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div>
                     <h3 className="text-sm font-medium text-gray-300">Descuentos especiales</h3>
                     <p className="text-[11px] text-gray-500">Préstamos, uniformes, daños... se restan del total</p>
                   </div>
@@ -952,6 +1018,12 @@ export default function Calculadora() {
                     {totalFestivos>0&&<div className="flex justify-between text-yellow-400"><span>Días festivos</span><span>${totalFestivos.toLocaleString()}</span></div>}
                     {totalExtras>0&&<div className="flex justify-between"><span className="text-gray-400">Extras</span><span>${totalExtras.toLocaleString()}</span></div>}
                     {totalDescuentos>0&&<div className="flex justify-between text-red-400"><span>Descuentos por día</span><span>-${totalDescuentos.toLocaleString()}</span></div>}
+                    {extrasEspValidos.map(d => (
+                      <div key={d.id} className="flex justify-between text-green-400">
+                        <span className="truncate pr-2">Extra — {d.concepto || 'sin concepto'}</span>
+                        <span className="shrink-0">${(parseFloat(d.monto)||0).toLocaleString()}</span>
+                      </div>
+                    ))}
                     {descEspValidos.map(d => (
                       <div key={d.id} className="flex justify-between text-red-400">
                         <span className="truncate pr-2">Desc. especial — {d.concepto || 'sin concepto'}</span>

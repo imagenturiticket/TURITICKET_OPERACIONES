@@ -6,7 +6,8 @@
 //    en ese caso no se recomienda para tour y hay que autorizarlo.
 import { aMinutos, formatoHora } from './mensajeOperador'
 
-export const FIJOS = ['Rafa', 'Chema', 'Hector', 'Hervert', 'Alfonso']
+import { FIJOS } from './operadores'
+export { FIJOS }
 
 const NO_TRABAJA = ['descanso', 'vacacion', 'falta', 'pidio dia', 'pidió día']
 

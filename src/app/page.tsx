@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, Fragment } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { recomendar, ICONO_NIVEL, addDias, type Recomendacion } from '@/lib/recomendador'
 import { mensajeOperador } from '@/lib/mensajeOperador'
+import { FIJOS, ordenarOperadores } from '@/lib/operadores'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -35,7 +36,6 @@ const DESTINOS_TOUR = [
   'PUEBLA', 'DUERME EN PUEBLA'
 ]
 
-const FIJOS = ['Rafa', 'Chema', 'Hector', 'Hervert', 'Alfonso']
 
 // Campo de hora: si ya trae un texto libre ("5:00 am") se respeta como
 // texto; si está vacío o es HH:MM se usa el selector de hora.
@@ -224,7 +224,7 @@ export default function Home() {
   async function cargarDatos() {
     const { data: ops, error: errOps } = await supabase.from('operadores').select('*').eq('activo', true).order('nombre')
     const { data: unis, error: errUnis } = await supabase.from('unidades').select('*').eq('activo', true).order('nombre')
-    if (ops) setOperadores(ops)
+    if (ops) setOperadores(ordenarOperadores(ops))
     if (unis) setUnidades(unis)
     if (errOps || errUnis) {
       console.error('Error cargando catálogos:', errOps || errUnis)

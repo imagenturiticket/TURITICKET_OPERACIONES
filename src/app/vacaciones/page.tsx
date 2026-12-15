@@ -1,13 +1,13 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { createClient } from '@supabase/supabase-js'
+import { FIJOS } from '@/lib/operadores'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 )
 
-const FIJOS = ['Rafa', 'Chema', 'Hector', 'Hervert', 'Alfonso']
 
 export default function Vacaciones() {
   const [operadores, setOperadores] = useState<any[]>([])
