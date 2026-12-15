@@ -3,7 +3,7 @@
 import { useState, useEffect, Fragment } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { FIJOS, ordenarOperadores } from '@/lib/operadores'
-import { calcularDescansos, claseDeRegistros, fechaCorta, DESCANSOS_POR_QUINCENA } from '@/lib/descansos'
+import { calcularDescansos, claseDeRegistros, fechaCorta, DESCANSOS_POR_QUINCENA, DESCANSOS_DESDE } from '@/lib/descansos'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -682,18 +682,12 @@ export default function Historial() {
 
 
 // ── Saldo de descansos por quincena (solo operadores de planta) ─────────────
-const CLAVE_DESDE = 'tt-descansos-desde'
-
 function SaldoDescansosPanel({ operadores, refresco }: any) {
   const hoy = new Date().toISOString().split('T')[0]
-  const [desde, setDesde] = useState('2026-12-01')
+  const desde = DESCANSOS_DESDE
   const [registros, setRegistros] = useState<any[]>([])
   const [abierto, setAbierto] = useState<string | null>(null)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    try { const g = localStorage.getItem(CLAVE_DESDE); if (g) setDesde(g) } catch {}
-  }, [])
 
   const ids = operadores.map((o: any) => o.id).join(',')
 
@@ -712,11 +706,6 @@ function SaldoDescansosPanel({ operadores, refresco }: any) {
     return () => { vivo = false }
   }, [desde, ids, refresco])
 
-  function cambiarDesde(v: string) {
-    setDesde(v)
-    try { localStorage.setItem(CLAVE_DESDE, v) } catch {}
-  }
-
   return (
     <div className="mt-8 bg-gray-900 rounded-xl p-4">
       <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
@@ -726,11 +715,7 @@ function SaldoDescansosPanel({ operadores, refresco }: any) {
             {DESCANSOS_POR_QUINCENA} descansos por quincena. Lo que falte se repone después; los descansos de más se acumulan y cubren quincenas futuras.
           </p>
         </div>
-        <label className="text-xs text-gray-400">
-          Contar desde
-          <input type="date" value={desde} max={hoy} onChange={e => e.target.value && cambiarDesde(e.target.value)}
-            className="ml-2 bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-sm text-white" />
-        </label>
+        <span className="text-xs text-gray-400">Contando desde el {fechaCorta(desde)} 2026</span>
       </div>
       {error && <p className="text-sm text-red-300 mb-3">{error}</p>}
 

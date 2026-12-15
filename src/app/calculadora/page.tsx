@@ -1,7 +1,8 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import { ordenarOperadores } from '@/lib/operadores'
+import { ordenarOperadores, esFijo } from '@/lib/operadores'
+import { calcularDescansos, fechaCorta, DESCANSOS_DESDE } from '@/lib/descansos'
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
 
@@ -437,6 +438,19 @@ export default function Calculadora() {
   async function generarPDF() {
     if (filas.length === 0) { avisar('⚠️ No hay servicios', 3000); return }
     const op = operadores.find(o => o.id === operadorId)
+
+    // Saldo de descansos del operador (solo operadores de planta)
+    let saldoDesc: ReturnType<typeof calcularDescansos> | null = null
+    const hoyStr = new Date().toISOString().split('T')[0]
+    const hastaDesc = fechaFin < hoyStr ? fechaFin : hoyStr
+    if (esFijo(op?.nombre) && hastaDesc >= DESCANSOS_DESDE) {
+      const { data: regs, error: errRegs } = await supabase.from('asignaciones')
+        .select('fecha, tipo, destino').eq('operador_id', operadorId)
+        .gte('fecha', DESCANSOS_DESDE).lte('fecha', hastaDesc)
+      if (errRegs) console.error('Error leyendo descansos para el PDF:', errRegs)
+      else saldoDesc = calcularDescansos(regs || [], DESCANSOS_DESDE, hastaDesc)
+    }
+
     const { jsPDF } = await import('jspdf')
     const autoTable = (await import('jspdf-autotable')).default
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' })
@@ -671,8 +685,39 @@ export default function Calculadora() {
     doc.text(`Saldo pendiente: $${saldoPendiente.toLocaleString()}`, col3, y+36)
     doc.setTextColor(0,0,0); doc.setFont('helvetica','normal')
 
+    y += altoCaja + 4
+
+    // ---------- Descansos ----------
+    if (saldoDesc) {
+      // Quincenas que caen dentro del periodo pagado
+      const qs = saldoDesc.quincenas.filter(q => q.fin >= fechaInicio && q.inicio <= fechaFin)
+      const saldoTxt = saldoDesc.debe.length
+        ? `Se le ${saldoDesc.debe.length === 1 ? 'debe 1 descanso' : `deben ${saldoDesc.debe.length} descansos`} (quincena ${saldoDesc.debe.join(', ')})`
+        : saldoDesc.deMas.length
+          ? `Tiene ${saldoDesc.deMas.length} descanso${saldoDesc.deMas.length === 1 ? '' : 's'} de más (${saldoDesc.deMas.map(fechaCorta).join(', ')})`
+          : 'Al corriente'
+      const colorSaldo: [number,number,number] = saldoDesc.debe.length ? [190,120,10] : saldoDesc.deMas.length ? [30,100,180] : VERDE
+      const lineasQ = qs.flatMap(q => [
+        `Quincena ${q.etiqueta}${q.enCurso ? ' (en curso)' : ''}: ${q.descansos.length} de ${q.requeridos} descansos${q.descansos.length ? ' — ' + q.descansos.map(fechaCorta).join(', ') : ''}`,
+        ...q.movimientos.map(m => `   • ${m}`),
+      ])
+      const altoDesc = 12 + lineasQ.length * 4
+      doc.setFillColor(...GRIS)
+      doc.roundedRect(15, y, 186, altoDesc, 3, 3, 'F')
+      doc.setFillColor(...ROJO)
+      doc.rect(20, y + 3.2, 1.2, 4, 'F')
+      doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(...NAVY)
+      doc.text('DESCANSOS', 23.5, y + 6.5)
+      doc.setFontSize(8); doc.setTextColor(...colorSaldo)
+      doc.text(`Saldo: ${saldoTxt}`, 60, y + 6.5)
+      doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(60,65,75)
+      lineasQ.forEach((t, i) => doc.text(t, 20, y + 11.5 + i * 4))
+      doc.setTextColor(0,0,0)
+      y += altoDesc + 4
+    }
+
     // ---------- Firmas ----------
-    y += altoCaja + 5
+    y += 1
     // Última defensa: si de plano no cabe, se baja lo más posible
     // en la misma hoja antes de partir a una segunda.
     const ALTO_FIRMAS = 30

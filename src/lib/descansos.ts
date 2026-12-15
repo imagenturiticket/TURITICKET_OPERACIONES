@@ -7,6 +7,8 @@
 
 const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic']
 export const DESCANSOS_POR_QUINCENA = 2
+// Desde aquí se lleva la cuenta de descansos (decisión de Zeus, dic 2026)
+export const DESCANSOS_DESDE = '2026-12-01'
 
 export type ClaseDia = 'trabajo' | 'descanso' | 'neutral'
 
@@ -64,6 +66,7 @@ export interface SaldoDescansos {
 }
 
 export function calcularDescansos(registros: any[], desde: string, hoy: string): SaldoDescansos {
+  if (desde < DESCANSOS_DESDE) desde = DESCANSOS_DESDE
   const porFecha = new Map<string, any[]>()
   for (const r of registros) {
     if (!porFecha.has(r.fecha)) porFecha.set(r.fecha, [])
@@ -75,7 +78,8 @@ export function calcularDescansos(registros: any[], desde: string, hoy: string):
 
   for (let ini = inicioQuincena(desde); ini <= hoy; ini = addDias(finQuincena(ini), 1)) {
     const fin = finQuincena(ini)
-    const enCurso = fin >= hoy
+    // La quincena se cierra cuando ya se contó su último día
+    const enCurso = fin > hoy
     const descansos: string[] = []
     let neutrales = 0, total = 0
     for (let f = ini; f <= fin && f <= hoy; f = addDias(f, 1)) {
