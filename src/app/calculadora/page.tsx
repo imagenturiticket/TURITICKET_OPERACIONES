@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { ordenarOperadores, esFijo } from '@/lib/operadores'
 import { calcularDescansos, fechaCorta, DESCANSOS_DESDE } from '@/lib/descansos'
@@ -121,8 +121,108 @@ export default function Calculadora() {
   const [pagosGuardados, setPagosGuardados] = useState<any[]>([])
   const [vistaTab, setVistaTab] = useState<'calc'|'historial'|'tarifas'>('calc')
   const [editandoTarifas, setEditandoTarifas] = useState(false)
+  // Pago guardado que se abrió para revisarlo o corregirlo (al guardar se actualiza ese mismo)
+  const [pagoEditandoId, setPagoEditandoId] = useState<string | null>(null)
+  const [pagoEditandoTxt, setPagoEditandoTxt] = useState('')
+  // Captura sin guardar que quedó en este navegador (por si se cerró la pestaña o se bloqueó la pantalla)
+  const [borrador, setBorrador] = useState<any>(null)
+  const montado = useRef(false)
 
   useEffect(() => { cargarDatos() }, [])
+
+  // ---------- Borrador automático ----------
+  const CLAVE_BORRADOR = 'tt-calculadora-borrador'
+  function capturaActual() {
+    return { operadorId, fechaInicio, fechaFin, filas, extrasEsp, descuentosEsp, sueldoBase, diasPeriodo,
+      pagoTransferencia, pagoEfectivo, notaPago, estado, pagoEditandoId, pagoEditandoTxt }
+  }
+  function aplicarCaptura(c: any) {
+    setOperadorId(c.operadorId || ''); setFechaInicio(c.fechaInicio || ''); setFechaFin(c.fechaFin || '')
+    setFilas(c.filas || []); setExtrasEsp(c.extrasEsp || []); setDescuentosEsp(c.descuentosEsp || [])
+    setSueldoBase(c.sueldoBase ?? 315); setDiasPeriodo(c.diasPeriodo ?? 15)
+    setPagoTransferencia(c.pagoTransferencia || 0); setPagoEfectivo(c.pagoEfectivo || 0)
+    setNotaPago(c.notaPago || ''); setEstado(c.estado || 'pendiente')
+    setPagoEditandoId(c.pagoEditandoId || null); setPagoEditandoTxt(c.pagoEditandoTxt || '')
+  }
+  function borrarBorrador() { try { localStorage.removeItem(CLAVE_BORRADOR) } catch {} }
+  // Al abrir la página, si quedó algo sin guardar se ofrece recuperarlo
+  useEffect(() => {
+    try {
+      const b = JSON.parse(localStorage.getItem(CLAVE_BORRADOR) || 'null')
+      if (b && (b.filas?.length || b.extrasEsp?.length || b.descuentosEsp?.length)) setBorrador(b)
+    } catch {}
+  }, [])
+  // Cada cambio se guarda en el navegador
+  useEffect(() => {
+    if (borrador) return // no pisar el borrador mientras se decide si se recupera
+    if (!filas.length && !extrasEsp.length && !descuentosEsp.length) {
+      if (montado.current) borrarBorrador() // se limpió la calculadora a propósito
+      montado.current = true
+      return
+    }
+    montado.current = true
+    try { localStorage.setItem(CLAVE_BORRADOR, JSON.stringify({ ...capturaActual(), guardadoEn: Date.now() })) } catch {}
+  }, [operadorId, fechaInicio, fechaFin, filas, extrasEsp, descuentosEsp, sueldoBase, diasPeriodo, pagoTransferencia, pagoEfectivo, notaPago, estado, pagoEditandoId, borrador])
+
+  // ---------- Abrir un pago guardado ----------
+  async function abrirPago(p: any) {
+    if ((filas.length || extrasEsp.length || descuentosEsp.length) &&
+        !confirm('Se va a reemplazar lo que tienes en la calculadora por este pago guardado. ¿Continuar?')) return
+    const nombre = p.operadores?.nombre || ''
+    const txt = `${nombre} · ${p.fecha_inicio} al ${p.fecha_fin}`
+    if (p.captura) {
+      aplicarCaptura({ ...p.captura, pagoEditandoId: p.id, pagoEditandoTxt: txt })
+    } else {
+      // Pagos guardados antes de esta versión: se arman con su detalle
+      const { data: det, error } = await supabase.from('detalles_pago').select('*').eq('pago_id', p.id).order('fecha')
+      if (error) { avisar('❌ No se pudo abrir el detalle de este pago. Intenta de nuevo.'); return }
+      const leerLista = (txtLista: string) => txtLista.split(';').map(x => x.trim()).filter(Boolean).map((x, k) => {
+        const m = x.match(/^(.*)\s\$(-?[\d.]+)$/)
+        return { id: 'r-' + Date.now() + '-' + k, concepto: m ? m[1] : x, monto: m ? parseFloat(m[2]) : 0 }
+      })
+      let extras: any[] = [], descs: any[] = []
+      const otrasNotas: string[] = []
+      for (const seg of (p.notas || '').split(' | ').filter(Boolean)) {
+        if (seg.startsWith('Extras: ')) extras = leerLista(seg.slice(8))
+        else if (seg.startsWith('Desc. especiales: ')) descs = leerLista(seg.slice(18))
+        else otrasNotas.push(seg)
+      }
+      const filasRec = (det || []).map((d: any) => {
+        const partes = (d.nota_pago || '').split(' | ').filter(Boolean)
+        const ext = partes.find((x: string) => /^Extra \$/.test(x))
+        return {
+          _uid: 'det-' + d.id, asignacion_id: d.asignacion_id, fecha: d.fecha,
+          unidad_nombre: d.unidad_nombre || '', destino: d.destino || '', tipo_servicio: d.tipo_servicio,
+          pax: d.pax || 1, hora_inicio: '', hora_fin: '', nota_original: d.nota_original || '',
+          nota_pago: partes.filter((x: string) => x !== ext).join(' | '),
+          concepto_extra: ext ? ext.replace(/^Extra \$[^:]*:\s*/, '') : '',
+          pago_base: d.pago_base || 0, bono: (d.bono_limpieza || 0) > 0,
+          extra: d.extra || 0, festivo: 0, descuento: d.descuento || 0, origen: d.origen || 'historial',
+        }
+      })
+      // El sueldo del periodo (transferencia) es lo que queda del total
+      const transferencia = (p.total_a_pagar || 0) - (p.subtotal_servicios || 0) - (p.total_bonos || 0) - (p.total_extras || 0) + (p.total_descuentos || 0)
+      let base = 315, nDias = 15
+      if (transferencia > 0 && transferencia % 315 === 0) nDias = transferencia / 315
+      else if (transferencia > 0) base = Math.round((transferencia / 15) * 100) / 100
+      aplicarCaptura({
+        operadorId: p.operador_id, fechaInicio: p.fecha_inicio, fechaFin: p.fecha_fin, filas: filasRec,
+        extrasEsp: extras, descuentosEsp: descs, sueldoBase: base, diasPeriodo: nDias,
+        pagoTransferencia: p.pago_transferencia || 0, pagoEfectivo: p.pago_efectivo || 0,
+        notaPago: otrasNotas.join(' | '), estado: p.estado || 'pendiente',
+        pagoEditandoId: p.id, pagoEditandoTxt: txt,
+      })
+    }
+    setBorrador(null)
+    setVistaTab('calc')
+    avisar(`📂 Abriste el pago de ${txt}. Si haces cambios y das "Guardar pago", se actualiza ese mismo pago.`, 8000)
+  }
+
+  function nuevoCalculo() {
+    if ((filas.length || extrasEsp.length || descuentosEsp.length) && !confirm('Se vacía la calculadora para empezar un pago nuevo. ¿Continuar?')) return
+    aplicarCaptura({})
+    borrarBorrador()
+  }
 
   // Muestra un aviso; con ms > 0 se quita solo, pero únicamente si sigue
   // siendo el mismo aviso (así un aviso viejo no borra un error nuevo).
@@ -153,6 +253,7 @@ export default function Calculadora() {
       pagoTransferencia > 0 || pagoEfectivo > 0 || notaPago.trim() !== ''
     if (hayCaptura && !confirm('Al cambiar de operador se vacía la tabla de servicios, los extras, los descuentos especiales y el registro de pago. ¿Continuar?')) return
     setOperadorId(nuevoId)
+    setPagoEditandoId(null); setPagoEditandoTxt('')
     setFilas([])
     setDescuentosEsp([])
     setExtrasEsp([])
@@ -399,16 +500,33 @@ export default function Calculadora() {
       : ''
     const notasFinales = [notaPago, resumenExtrasEsp, resumenDescEsp].filter(Boolean).join(' | ')
 
-    const { data: pago, error } = await supabase.from('pagos_operador').insert({
+    const datosPago: any = {
       operador_id: operadorId, fecha_inicio: fechaInicio, fecha_fin: fechaFin,
       subtotal_servicios: subtotalServicios, total_viaticos: 0,
       total_bonos: totalBonos, total_extras: totalExtras + totalFestivos + totalExtrasEsp,
       total_descuentos: totalDescuentos + totalDescEsp,
       total_a_pagar: totalPagar, pago_transferencia: pagoTransferencia,
       pago_efectivo: pagoEfectivo, total_pagado: totalPagado,
-      saldo_pendiente: saldoPendiente, estado, notas: notasFinales
-    }).select().single()
+      saldo_pendiente: saldoPendiente, estado, notas: notasFinales,
+      // Toda la captura, para poder volver a abrir el pago tal cual
+      captura: { ...capturaActual(), pagoEditandoId: null, pagoEditandoTxt: '' },
+    }
+    const escribir = (datos: any) => pagoEditandoId
+      ? supabase.from('pagos_operador').update({ ...datos, updated_at: new Date().toISOString() }).eq('id', pagoEditandoId).select().single()
+      : supabase.from('pagos_operador').insert(datos).select().single()
+    let { data: pago, error } = await escribir(datosPago)
+    if (error && String(error.message || '').includes('captura')) {
+      // Mientras no exista la columna "captura" en Supabase, se guarda sin ella
+      const { captura, ...sinCaptura } = datosPago
+      ;({ data: pago, error } = await escribir(sinCaptura))
+    }
     if (error || !pago) { setMensaje('❌ No se guardó el pago: ' + (error?.message || 'error desconocido')); setGuardando(false); return }
+    // Al actualizar, el detalle viejo se borra solo después de guardar el nuevo
+    let idsViejos: string[] = []
+    if (pagoEditandoId) {
+      const { data: viejos } = await supabase.from('detalles_pago').select('id').eq('pago_id', pago.id)
+      idsViejos = (viejos || []).map((v: any) => v.id)
+    }
     // Todos los renglones van en una sola petición. Si fallan, se borra el
     // pago recién creado para no dejar un pago con totales pero sin detalle.
     const { error: errDet } = await supabase.from('detalles_pago').insert(filas.map(f => ({
@@ -421,6 +539,12 @@ export default function Calculadora() {
       viaticos: 0, extra: (f.extra||0)+(f.festivo||0), descuento: f.descuento,
       total_dia: totalFila(f), origen: f.origen
     })))
+    if (errDet && pagoEditandoId) {
+      console.error('Error guardando detalle del pago:', errDet)
+      setGuardando(false)
+      setMensaje('❌ Se actualizaron los totales pero no el detalle por día. Intenta guardar de nuevo.')
+      return
+    }
     if (errDet) {
       console.error('Error guardando detalle del pago:', errDet)
       const { error: errBorrar } = await supabase.from('pagos_operador').delete().eq('id', pago.id)
@@ -431,7 +555,14 @@ export default function Calculadora() {
       cargarDatos()
       return
     }
-    avisar('✅ Pago guardado correctamente', 4000)
+    if (idsViejos.length) {
+      const { error: errViejos } = await supabase.from('detalles_pago').delete().in('id', idsViejos)
+      if (errViejos) console.error('No se borró el detalle anterior del pago:', errViejos)
+    }
+    avisar(pagoEditandoId ? '✅ Pago actualizado correctamente' : '✅ Pago guardado correctamente', 4000)
+    setPagoEditandoId(pago.id)
+    setPagoEditandoTxt(`${operadores.find(o => o.id === operadorId)?.nombre || ''} · ${fechaInicio} al ${fechaFin}`)
+    borrarBorrador()
     setGuardando(false)
     cargarDatos()
   }
@@ -823,16 +954,19 @@ export default function Calculadora() {
                   <th className="text-right px-4 py-3 text-gray-400">Pagado</th>
                   <th className="text-right px-4 py-3 text-gray-400">Saldo</th>
                   <th className="px-4 py-3 text-gray-400">Estado</th>
+                  <th className="px-4 py-3"></th>
                 </tr></thead>
                 <tbody>
                   {pagosGuardados.map((p,i) => (
-                    <tr key={p.id} className={`border-b border-gray-800 ${i%2===0?'':'bg-gray-950'}`}>
+                    <tr key={p.id} onClick={() => abrirPago(p)} title="Abrir este pago en la calculadora"
+                      className={`border-b border-gray-800 cursor-pointer hover:bg-indigo-950/50 ${i%2===0?'':'bg-gray-950'}`}>
                       <td className="px-4 py-3 font-medium">{p.operadores?.nombre}</td>
                       <td className="px-4 py-3 text-gray-400 text-xs">{p.fecha_inicio} — {p.fecha_fin}</td>
                       <td className="px-4 py-3 text-right font-bold">${p.total_a_pagar?.toLocaleString()}</td>
                       <td className="px-4 py-3 text-right text-green-400">${p.total_pagado?.toLocaleString()}</td>
                       <td className={`px-4 py-3 text-right font-medium ${p.saldo_pendiente>0?'text-red-400':'text-green-400'}`}>${p.saldo_pendiente?.toLocaleString()}</td>
                       <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full ${p.estado==='pagado'?'bg-green-900 text-green-200':p.estado==='parcial'?'bg-yellow-900 text-yellow-200':'bg-red-900 text-red-200'}`}>{p.estado}</span></td>
+                      <td className="px-4 py-3 text-right text-indigo-300 text-xs whitespace-nowrap">Abrir ›</td>
                     </tr>
                   ))}
                 </tbody>
@@ -843,6 +977,28 @@ export default function Calculadora() {
 
         {vistaTab==='calc' && (
           <>
+            {borrador && (
+              <div className="bg-amber-950/60 border border-amber-700 rounded-xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-sm text-amber-100">
+                  📝 Quedó una captura sin guardar
+                  {borrador.operadorId ? ` de ${operadores.find(o => o.id === borrador.operadorId)?.nombre || 'un operador'}` : ''}
+                  {borrador.fechaInicio ? ` (${borrador.fechaInicio} al ${borrador.fechaFin})` : ''}
+                  {borrador.guardadoEn ? ` · ${new Date(borrador.guardadoEn).toLocaleString('es-MX')}` : ''}
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={() => { aplicarCaptura(borrador); setBorrador(null) }}
+                    className="bg-amber-600 hover:bg-amber-500 px-3 py-1.5 rounded-lg text-sm font-medium">Recuperar</button>
+                  <button onClick={() => { borrarBorrador(); setBorrador(null) }}
+                    className="bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg text-sm text-gray-300">Descartar</button>
+                </div>
+              </div>
+            )}
+            {pagoEditandoId && (
+              <div className="bg-indigo-950/60 border border-indigo-700 rounded-xl px-4 py-3 mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-sm text-indigo-100">✏️ Pago guardado abierto: <span className="font-semibold">{pagoEditandoTxt}</span>. Al guardar se actualiza este mismo pago.</div>
+                <button onClick={nuevoCalculo} className="bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg text-sm text-gray-200">+ Nuevo cálculo</button>
+              </div>
+            )}
             <div className="bg-gray-900 rounded-xl p-5 mb-4">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
                 <div>
