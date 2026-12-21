@@ -22,6 +22,7 @@ const nav = [
   { href: '/vacaciones',  icon: '🏖️', label: 'Vacaciones'    },
   { href: '/bitacora',    icon: '🔧', label: 'Bitácora'       },
   { href: '/pendientes',  icon: '📌', label: 'Pendientes'     },
+  { href: '/revisiones',  icon: '📸', label: 'Revisiones'     },
 ]
 
 export default function Sidebar() {
@@ -115,6 +116,9 @@ export default function Sidebar() {
     setAvisoVisible(false)
     reiniciarRef.current()
   }
+
+  // La app de operadores va a pantalla completa, sin menú
+  if (pathname?.startsWith('/operador')) return null
 
   // Solo se muestran los botones que esta persona realmente puede abrir
   const navVisible = admin ? nav : nav.filter((i) => esRutaDeTodos(i.href))

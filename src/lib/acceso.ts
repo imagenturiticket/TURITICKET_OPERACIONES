@@ -49,6 +49,9 @@ export const RUTAS_TODOS = [
 // ------------------------------------------------------------
 export const RUTAS_PUBLICAS = [
   '/login',
+  '/operador',              // App de operadores (entran con su PIN, no con cuenta)
+  '/operador.webmanifest',  // Para instalarla en el inicio del celular
+  '/iconos',                // Íconos de la app de operadores
 ]
 
 /** true si el correo tiene acceso total (administración). */
