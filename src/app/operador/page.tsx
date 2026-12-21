@@ -14,6 +14,9 @@ import {
   FOTOS, NIVELES, GASOLINA, MOTIVOS_OMISION, BLOQUEO_DESDE,
   hoyLocal, huellaPin, comprimirFoto, subirArchivo, slug, type LadoFoto,
 } from '@/lib/revision'
+import {
+  mensajeVoyLlegando, mensajeYaLlegue, linkWhatsApp, telefonoLlamada, estaPagado, totalPax, type Pasajero,
+} from '@/lib/manifiesto'
 
 const CLAVE_SESION = 'tt-operador-sesion'
 type Sesion = { id: string; nombre: string; huella: string }
@@ -143,6 +146,7 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
   const hoy = hoyLocal()
   const [asigs, setAsigs] = useState<any[]>([])
   const [revs, setRevs] = useState<any[]>([])
+  const [mans, setMans] = useState<any[]>([])
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState(false)
   const [revision, setRevision] = useState<null | { momento: 'salida' | 'regreso'; grupo: any }>(null)
@@ -156,6 +160,11 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
     ])
     if (a.error) setErrorCarga(true)
     setAsigs(a.data || []); setRevs(r.data || [])
+    const ids = (a.data || []).map((x: any) => x.id)
+    if (ids.length) {
+      const m = await supabase.from('manifiestos').select('*').in('asignacion_id', ids)
+      setMans(m.data || [])
+    }
     setCargando(false)
   }
   useEffect(() => { cargar() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -246,7 +255,7 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
                     Semana de práctica: a partir del {new Date(BLOQUEO_DESDE + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })} el sobre se abre solo con la revisión.
                   </p>
                 )}
-                {g.asigs.map((a: any) => <Sobre key={a.id} a={a} />)}
+                {g.asigs.map((a: any) => <Sobre key={a.id} a={a} manifiesto={mans.find(m => m.asignacion_id === a.id)} operador={sesion.nombre} unidad={g.unidad} />)}
                 {salida && !regreso && (
                   <>
                     <button onClick={() => setRevision({ momento: 'regreso', grupo: g })}
@@ -270,9 +279,52 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
   )
 }
 
-function Sobre({ a }: { a: any }) {
+function Sobre({ a, manifiesto, operador, unidad }: { a: any; manifiesto?: any; operador: string; unidad: string }) {
   const cliente = clienteDeNota(a.nota)
   const nota = notaLimpia(a.nota)
+  const pasajeros: Pasajero[] = [...(manifiesto?.pasajeros || [])].sort((x, y) => (x.pickup || '').localeCompare(y.pickup || ''))
+  const tour = manifiesto?.tour || etiquetaServicio(a)
+  if (pasajeros.length) return (
+    <div className="mt-3 bg-white/10 rounded-3xl p-4">
+      <p className="text-sm font-semibold text-blue-200">✉️ TU SOBRE</p>
+      <p className="text-2xl font-bold leading-tight">{tour}</p>
+      <p className="text-blue-100 text-lg">👥 {pasajeros.reduce((t, p) => t + totalPax(p.pax), 0)} pasajeros · {pasajeros.length} recolecciones</p>
+      {nota && <p className="mt-2 text-lg">📝 {nota}</p>}
+      <div className="space-y-3 mt-4">
+        {pasajeros.map((p, i) => {
+          const pagado = estaPagado(p.saldo)
+          const tel = telefonoLlamada(p.telefono)
+          return (
+            <div key={i} className="bg-white text-[#0b1f3a] rounded-2xl p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-3xl font-bold text-blue-700 leading-none">{p.pickup || '—'}</p>
+                  <p className="text-xl font-bold mt-2 leading-tight">{p.nombre}</p>
+                  <p className="text-lg">📍 {p.hotel}</p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-lg font-semibold">👥 {totalPax(p.pax) || p.pax}</p>
+                  <p className={`mt-1 text-sm font-bold px-2 py-1 rounded-lg ${pagado ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                    {pagado ? 'PAGADO' : `COBRAR ${p.saldo}`}
+                  </p>
+                </div>
+              </div>
+              {p.telefono && <p className="text-gray-500 mt-1">{p.telefono}</p>}
+              {p.telefono && (
+                <div className="grid grid-cols-3 gap-2 mt-3">
+                  <a href={`tel:${tel}`} className="bg-gray-200 rounded-xl py-3 text-center font-bold active:scale-95 transition">📞<span className="block text-sm">Llamar</span></a>
+                  <a href={linkWhatsApp(p.telefono, mensajeVoyLlegando(p, { operador, tour }))} target="_blank" rel="noreferrer"
+                    className="bg-green-600 text-white rounded-xl py-3 text-center font-bold active:scale-95 transition">💬<span className="block text-sm">Voy llegando</span></a>
+                  <a href={linkWhatsApp(p.telefono, mensajeYaLlegue(p, { unidad }))} target="_blank" rel="noreferrer"
+                    className="bg-blue-600 text-white rounded-xl py-3 text-center font-bold active:scale-95 transition">✅<span className="block text-sm">Ya llegué</span></a>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
   return (
     <div className="mt-3 bg-white/10 rounded-3xl p-5 space-y-3">
       <p className="text-sm font-semibold text-blue-200">✉️ TU SOBRE · {etiquetaServicio(a).toUpperCase()}</p>

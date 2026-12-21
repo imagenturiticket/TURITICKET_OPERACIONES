@@ -42,6 +42,7 @@ export const RUTAS_TODOS = [
   '/historial',   // Historial
   '/bitacora',    // Bitácora de unidades
   '/pendientes',  // Pendientes
+  '/manifiestos', // Manifiestos de pasajeros (oficina también los sube)
 ]
 
 // ------------------------------------------------------------

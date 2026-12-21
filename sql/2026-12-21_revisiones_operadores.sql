@@ -42,3 +42,29 @@ create policy "revisiones subir" on storage.objects
 drop policy if exists "revisiones ver" on storage.objects;
 create policy "revisiones ver" on storage.objects
   for select to anon, authenticated using (bucket_id = 'revisiones');
+
+drop policy if exists "revisiones reemplazar" on storage.objects;
+create policy "revisiones reemplazar" on storage.objects
+  for update to anon, authenticated using (bucket_id = 'revisiones');
+
+-- 4) Manifiestos de pasajeros (se suben en PDF desde Operaciones)
+create table if not exists manifiestos (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  asignacion_id uuid references asignaciones(id) on delete cascade,
+  fecha date,
+  tour text,
+  unidad_texto text,
+  operador_texto text,
+  pasajeros jsonb not null default '[]'::jsonb,  -- [{ nombre, hotel, telefono, pickup, pax, saldo }]
+  archivo text                                   -- PDF original en Storage
+);
+create unique index if not exists manifiestos_asignacion on manifiestos (asignacion_id);
+alter table manifiestos disable row level security;
+
+-- 5) Operador de PRUEBA para Zeus (PIN 2026). Para quitarlo después:
+--    en Revisiones > Accesos, "Quitar acceso", o desactivarlo.
+insert into operadores (id, nombre, activo, pin_hash)
+values ('1ac16d04-8718-4da8-9031-48988858bd96', 'Zeus (prueba)', true,
+        '6b23bff937a9bda37aa1807b2d3e546b0cfce3ef26ba40ae6eb072e89046ff21')
+on conflict (id) do nothing;

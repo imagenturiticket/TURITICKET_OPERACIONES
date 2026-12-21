@@ -22,6 +22,7 @@ const nav = [
   { href: '/vacaciones',  icon: '🏖️', label: 'Vacaciones'    },
   { href: '/bitacora',    icon: '🔧', label: 'Bitácora'       },
   { href: '/pendientes',  icon: '📌', label: 'Pendientes'     },
+  { href: '/manifiestos', icon: '🧾', label: 'Manifiestos'    },
   { href: '/revisiones',  icon: '📸', label: 'Revisiones'     },
 ]
 

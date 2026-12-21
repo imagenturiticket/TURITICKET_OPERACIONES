@@ -1,0 +1,210 @@
+'use client'
+// ============================================================
+// MANIFIESTOS DE PASAJEROS
+// Zeus u oficina suben el PDF del manifiesto; la app lo lee, lo
+// pega a la asignación de ese día (misma fecha y unidad) y el
+// operador ve a sus pasajeros en su sobre.
+// ============================================================
+import { useEffect, useRef, useState } from 'react'
+import { createClient } from '@/lib/supabase'
+import { hoyLocal, subirArchivo, slug } from '@/lib/revision'
+import { leerPdfManifiesto, estaPagado, type Pasajero } from '@/lib/manifiesto'
+
+const sinAcentos = (t: string) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const CAMPOS: { k: keyof Pasajero; t: string; w: string }[] = [
+  { k: 'nombre', t: 'Nombre', w: 'min-w-[150px]' }, { k: 'hotel', t: 'Hotel / lugar', w: 'min-w-[150px]' },
+  { k: 'telefono', t: 'Teléfono', w: 'min-w-[120px]' }, { k: 'pickup', t: 'Pickup', w: 'w-20' },
+  { k: 'pax', t: 'Pax', w: 'w-16' }, { k: 'saldo', t: 'Saldo', w: 'w-24' },
+]
+
+function etiqueta(a: any) {
+  const t = (a.tipo || '').toLowerCase()
+  const serv = t === 'tour' ? `Tour ${a.destino || ''}` : t === 'renta' ? 'Renta' : t === 'local' ? 'Locales' : (a.destino || a.tipo || '')
+  return `${a.unidades?.nombre || 'Sin unidad'} · ${a.operadores?.nombre || 'Sin operador'} · ${serv.trim()}`
+}
+
+type Pendiente = { idx: number; archivo: File; nombre: string; error?: string; tour: string; fecha: string; encabezado: string; operadorTexto: string; pasajeros: Pasajero[]; asignacionId: string; asigsFecha: any[]; guardando?: boolean }
+
+export default function Manifiestos() {
+  const [supabase] = useState(() => createClient())
+  const [fecha, setFecha] = useState(hoyLocal())
+  const [asigs, setAsigs] = useState<any[]>([])
+  const [mans, setMans] = useState<any[]>([])
+  const [pendientes, setPendientes] = useState<Pendiente[]>([])
+  const [leyendo, setLeyendo] = useState(false)
+  const [aviso, setAviso] = useState('')
+  const [abierto, setAbierto] = useState<string | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const unidades = useRef<any[]>([])
+
+  async function cargar() {
+    const [a, m, u] = await Promise.all([
+      supabase.from('asignaciones').select('id, fecha, tipo, destino, operador_id, unidad_id, hora_inicio, operadores(nombre), unidades(nombre)').eq('fecha', fecha).order('hora_inicio'),
+      supabase.from('manifiestos').select('*').eq('fecha', fecha),
+      supabase.from('unidades').select('id, nombre'),
+    ])
+    setAsigs(a.data || []); setMans(m.data || []); unidades.current = u.data || []
+    if (m.error) setAviso(m.error.message.includes('manifiestos') ? 'Falta correr el SQL nuevo en Supabase (sql/2026-12-21_revisiones_operadores.sql).' : m.error.message)
+  }
+  useEffect(() => { cargar() }, [fecha]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function alElegir(e: React.ChangeEvent<HTMLInputElement>) {
+    const archivos = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (!archivos.length) return
+    setLeyendo(true); setAviso('')
+    const nuevos: Pendiente[] = []
+    for (const [i, f] of archivos.entries()) {
+      const base: Pendiente = { idx: Date.now() + i, archivo: f, nombre: f.name, tour: '', fecha: '', encabezado: '', operadorTexto: '', pasajeros: [], asignacionId: '', asigsFecha: [] }
+      if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) { nuevos.push({ ...base, error: 'Por ahora solo se leen archivos PDF.' }); continue }
+      try {
+        const l = await leerPdfManifiesto(f)
+        const fch = l.fecha || fecha
+        const { data: delDia } = await supabase.from('asignaciones')
+          .select('id, fecha, tipo, destino, operador_id, unidad_id, operadores(nombre), unidades(nombre)').eq('fecha', fch)
+        // ¿Qué unidad dice el encabezado? (p. ej. "Urvan 1")
+        const enc = sinAcentos(l.encabezado)
+        const unidad = [...unidades.current].sort((a, b) => b.nombre.length - a.nombre.length).find(u => enc.includes(sinAcentos(u.nombre)))
+        const candidatas = (delDia || []).filter((a: any) => unidad && a.unidad_id === unidad.id)
+        const elegida = candidatas.find((a: any) => a.tipo === 'tour') || candidatas[0]
+        nuevos.push({ ...base, tour: l.tour, fecha: fch, encabezado: l.encabezado, operadorTexto: l.operadorTexto, pasajeros: l.pasajeros, asignacionId: elegida?.id || '', asigsFecha: delDia || [] })
+      } catch (err: any) {
+        nuevos.push({ ...base, error: err?.message || 'No se pudo leer el PDF.' })
+      }
+    }
+    setPendientes(p => [...nuevos, ...p])
+    setLeyendo(false)
+  }
+
+  function cambiar(idx: number, cambios: Partial<Pendiente>) {
+    setPendientes(p => p.map(x => x.idx === idx ? { ...x, ...cambios } : x))
+  }
+  function cambiarPasajero(idx: number, fila: number, campo: keyof Pasajero, valor: string) {
+    setPendientes(p => p.map(x => x.idx !== idx ? x : { ...x, pasajeros: x.pasajeros.map((ps, i) => i === fila ? { ...ps, [campo]: valor } : ps) }))
+  }
+
+  async function guardar(pd: Pendiente) {
+    if (!pd.asignacionId) { cambiar(pd.idx, { error: 'Elige a qué asignación pertenece.' }); return }
+    cambiar(pd.idx, { guardando: true, error: undefined })
+    const asig = pd.asigsFecha.find(a => a.id === pd.asignacionId)
+    let archivo: string | null = null
+    try {
+      archivo = await subirArchivo(supabase, `manifiestos/${pd.fecha}/${slug(asig?.unidades?.nombre || 'unidad')}-${Date.now()}.pdf`, pd.archivo, 'application/pdf')
+    } catch { /* si el PDF no se sube, igual se guardan los datos */ }
+    await supabase.from('manifiestos').delete().eq('asignacion_id', pd.asignacionId)
+    const { error } = await supabase.from('manifiestos').insert({
+      asignacion_id: pd.asignacionId, fecha: pd.fecha, tour: pd.tour, unidad_texto: asig?.unidades?.nombre || '',
+      operador_texto: pd.operadorTexto, pasajeros: pd.pasajeros, archivo,
+    })
+    if (error) { cambiar(pd.idx, { guardando: false, error: 'No se guardó: ' + error.message }); return }
+    setPendientes(p => p.filter(x => x.idx !== pd.idx))
+    setAviso(`✅ Manifiesto de ${pd.tour || 'servicio'} guardado: ${pd.pasajeros.length} pasajeros para ${etiqueta(asig)}.`)
+    if (pd.fecha !== fecha) setFecha(pd.fecha); else cargar()
+  }
+
+  async function borrar(m: any) {
+    await supabase.from('manifiestos').delete().eq('id', m.id)
+    cargar()
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-950 text-white p-6">
+      <div className="max-w-6xl mx-auto">
+        <div className="mb-6">
+          <h1 className="text-2xl font-semibold">Manifiestos de pasajeros</h1>
+          <p className="text-gray-400 text-sm">Sube el PDF del manifiesto y le aparece al operador en su sobre, con botones para llamar y mandar WhatsApp a cada cliente.</p>
+        </div>
+
+        <input ref={input} type="file" accept="application/pdf,.pdf" multiple className="hidden" onChange={alElegir} />
+        <button onClick={() => input.current?.click()} disabled={leyendo}
+          className="w-full border-2 border-dashed border-indigo-700 hover:border-indigo-500 bg-indigo-950/30 rounded-xl py-8 text-lg font-medium disabled:opacity-50">
+          {leyendo ? 'Leyendo…' : '📄 Subir manifiesto(s) en PDF'}
+          <span className="block text-sm text-gray-400 font-normal mt-1">Puedes elegir varios a la vez</span>
+        </button>
+
+        {aviso && <p className="mt-4 text-sm bg-gray-900 border border-gray-700 rounded-lg px-4 py-2">{aviso}</p>}
+
+        {pendientes.map(pd => (
+          <div key={pd.idx} className="mt-5 bg-gray-900 border border-indigo-800 rounded-xl p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <p className="font-semibold">{pd.tour || pd.nombre}</p>
+                <p className="text-sm text-gray-400">{pd.nombre}{pd.fecha ? ` · ${pd.fecha}` : ''}{pd.operadorTexto ? ` · PDF dice: ${pd.operadorTexto}` : ''}</p>
+              </div>
+              <button onClick={() => setPendientes(p => p.filter(x => x.idx !== pd.idx))} className="text-sm text-gray-400 hover:text-white">Descartar</button>
+            </div>
+            {pd.error && <p className="text-sm text-red-300 bg-red-950/50 rounded-lg px-3 py-2 mb-3">{pd.error}</p>}
+            {!!pd.pasajeros.length && (
+              <>
+                <label className="text-sm text-gray-400 block mb-1">¿De qué asignación es? (fecha {pd.fecha})</label>
+                <select value={pd.asignacionId} onChange={e => cambiar(pd.idx, { asignacionId: e.target.value, error: undefined })}
+                  className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm mb-3 w-full max-w-lg">
+                  <option value="">— Elegir —</option>
+                  {pd.asigsFecha.map(a => <option key={a.id} value={a.id}>{etiqueta(a)}</option>)}
+                </select>
+                {!pd.asigsFecha.length && <p className="text-sm text-yellow-300 mb-3">No hay asignaciones el {pd.fecha}. Crea primero la asignación y vuelve a subir el PDF.</p>}
+                <p className="text-xs text-gray-500 mb-2">Revisa que esté bien; puedes corregir cualquier dato antes de guardar.</p>
+                <div className="overflow-x-auto">
+                  <table className="text-sm w-full">
+                    <thead><tr className="text-gray-400 text-left">{CAMPOS.map(c => <th key={c.k} className="px-1 pb-1 font-normal">{c.t}</th>)}</tr></thead>
+                    <tbody>
+                      {pd.pasajeros.map((ps, i) => (
+                        <tr key={i}>
+                          {CAMPOS.map(c => (
+                            <td key={c.k} className="p-1">
+                              <input value={ps[c.k]} onChange={e => cambiarPasajero(pd.idx, i, c.k, e.target.value)}
+                                className={`${c.w} w-full bg-gray-800 border border-gray-700 rounded px-2 py-1`} />
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <button onClick={() => guardar(pd)} disabled={pd.guardando}
+                  className="mt-3 bg-indigo-600 hover:bg-indigo-700 px-5 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
+                  {pd.guardando ? 'Guardando…' : `💾 Guardar ${pd.pasajeros.length} pasajeros`}
+                </button>
+              </>
+            )}
+          </div>
+        ))}
+
+        <div className="flex flex-wrap items-center gap-2 mt-10 mb-3">
+          <h2 className="text-lg font-semibold mr-auto">Servicios del día</h2>
+          <input type="date" value={fecha} onChange={e => e.target.value && setFecha(e.target.value)}
+            className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm" />
+          <button onClick={() => setFecha(hoyLocal())} className="bg-gray-800 hover:bg-gray-700 px-3 py-2 rounded-lg text-sm">Hoy</button>
+        </div>
+        {!asigs.length && <p className="text-gray-500 text-sm">No hay asignaciones este día.</p>}
+        <div className="space-y-2">
+          {asigs.map(a => {
+            const m = mans.find(x => x.asignacion_id === a.id)
+            return (
+              <div key={a.id} className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-sm">{etiqueta(a)}</span>
+                  {m ? (
+                    <>
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-green-900/60 text-green-300">✅ {m.pasajeros?.length || 0} pasajeros</span>
+                      <button onClick={() => setAbierto(abierto === m.id ? null : m.id)} className="text-sm text-indigo-300">{abierto === m.id ? 'Ocultar' : 'Ver'}</button>
+                      <button onClick={() => borrar(m)} className="text-sm text-gray-500 hover:text-red-300">Quitar</button>
+                    </>
+                  ) : <span className="text-xs px-2 py-0.5 rounded-full bg-gray-800 text-gray-400">Sin manifiesto</span>}
+                </div>
+                {m && abierto === m.id && (
+                  <div className="mt-3 text-sm text-gray-300 space-y-1">
+                    <p className="text-gray-400">{m.tour}</p>
+                    {(m.pasajeros || []).map((p: Pasajero, i: number) => (
+                      <p key={i}>{i + 1}. <b>{p.nombre}</b> · {p.hotel} · {p.telefono} · {p.pickup} · {p.pax} · <span className={estaPagado(p.saldo) ? 'text-green-400' : 'text-red-400'}>{p.saldo}</span></p>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
