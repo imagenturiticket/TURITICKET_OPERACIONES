@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, Fragment } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { recomendar, ICONO_NIVEL, addDias, type Recomendacion } from '@/lib/recomendador'
 import { mensajeOperador } from '@/lib/mensajeOperador'
-import { FIJOS, ordenarOperadores } from '@/lib/operadores'
+import { FIJOS, ordenarOperadores, grupoWhatsApp } from '@/lib/operadores'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -134,7 +134,7 @@ function FilaAsignacion({ a, operadores, unidades, onChange, onDelete, recos, on
         </select>
 
         {onCopiarMensaje && (
-          <button onClick={() => onCopiarMensaje(a)} title="Copiar el mensaje individual para el operador"
+          <button onClick={() => onCopiarMensaje(a)} title="Copia el mensaje para el operador y abre su grupo de WhatsApp"
             className="bg-emerald-800 hover:bg-emerald-700 text-white px-2 py-1 rounded text-xs font-medium">
             💬 Mensaje operador
           </button>
@@ -198,7 +198,7 @@ export default function Home() {
     })
   }
 
-  function copiarMensaje(a: any) {
+  async function copiarMensaje(a: any) {
     const r = mensajeOperador({
       tipo: a.tipo, fecha, destino: a.destino,
       hora_inicio: a.hora_inicio, hora_fin: a.hora_fin, lugar_inicio: a.lugar_inicio,
@@ -207,8 +207,16 @@ export default function Home() {
       unidad: a.unidades?.nombre || unidades.find(u => u.id === a.unidad_id)?.nombre || '',
     })
     if (!r.texto) { avisar(`⚠️ ${r.falta}. Complétalo y vuelve a intentar.`, true); return }
-    navigator.clipboard.writeText(r.texto)
-    avisar(`💬 Mensaje para ${a.operadores?.nombre || 'el operador'} copiado`)
+    const nombre = a.operadores?.nombre || operadores.find(o => o.id === a.operador_id)?.nombre || ''
+    const grupo = grupoWhatsApp(nombre)
+    let copiado = true
+    try { await navigator.clipboard.writeText(r.texto) } catch { copiado = false }
+    // Abre el grupo de WhatsApp del operador para solo pegar y enviar
+    if (grupo) window.open(grupo, '_blank')
+    if (!copiado) { avisar('⚠️ No se pudo copiar el mensaje. Intenta de nuevo.', true); return }
+    avisar(grupo
+      ? `💬 Mensaje para ${nombre} copiado. Se abrió su grupo de WhatsApp: pega y envía.`
+      : `💬 Mensaje para ${nombre || 'el operador'} copiado (no tiene grupo guardado)`)
   }
 
   // Los avisos de éxito se quitan solos; los errores se quedan hasta la

@@ -15,3 +15,17 @@ export function ordenarOperadores<T extends { nombre?: string | null }>(lista: T
     return (a.nombre || '').localeCompare(b.nombre || '', 'es')
   })
 }
+
+// Grupo de WhatsApp de cada operador (enlace del grupo). Al copiar su
+// mensaje de asignación, la app abre directo su grupo para pegarlo.
+export const GRUPO_WHATSAPP: Record<string, string> = {
+  Chema: 'https://chat.whatsapp.com/LvO1eohvzsBF7bNjkghM2v',
+  Rafa: 'https://chat.whatsapp.com/J8TtwNk6TSFItl6SDG4b4k',
+  Alfonso: 'https://chat.whatsapp.com/Hrs0f9K9mREG4KeXqvGeho',
+  Hervert: 'https://chat.whatsapp.com/KEGUwhoIsOwIx4YcddWSkK',
+}
+export function grupoWhatsApp(nombre?: string | null) {
+  if (!nombre) return ''
+  const k = Object.keys(GRUPO_WHATSAPP).find(n => n.toLowerCase() === nombre.trim().toLowerCase())
+  return k ? GRUPO_WHATSAPP[k] : ''
+}
