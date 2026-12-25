@@ -1,15 +1,24 @@
 {
-  "name": "Turiticket Operaciones",
-  "short_name": "Operaciones",
+  "name": "Operaciones Turiticket",
+  "short_name": "Operaciones Turiticket",
   "description": "Asignaciones, revisiones, manifiestos y pagos de Turiticket",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#F5F7FA",
-  "theme_color": "#ffffff",
+  "theme_color": "#D9272D",
   "icons": [
-    { "src": "/iconos/icono-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "/iconos/operaciones-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/iconos/operaciones-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
   ]
 }
