@@ -7,8 +7,11 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Turiticket Operadores",
+  title: "Turiticket Operaciones",
   description: "Sistema de gestión de operadores Turiticket",
+  manifest: "/operaciones.webmanifest",
+  icons: { icon: "/iconos/icono-192.png", apple: "/iconos/apple-icon.png" },
+  appleWebApp: { capable: true, title: "Operaciones", statusBarStyle: "default" },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
