@@ -56,6 +56,7 @@ export const RUTAS_PUBLICAS = [
   '/iconos',                // Íconos de la app de operadores
   '/sync-oficina.js',       // Lo usa la tarea de las 10 pm para pasar los manifiestos de la app de oficina
   '/limpieza-fotos.js',     // Lo usa la misma tarea para borrar fotos de más de 75 días
+  '/sw-operaciones.js',     // Notificaciones de la app de Operaciones
 ]
 
 /** true si el correo tiene acceso total (administración). */

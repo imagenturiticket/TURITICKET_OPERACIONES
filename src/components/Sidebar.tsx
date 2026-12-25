@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase'
 import { esAdmin, esRutaDeTodos } from '@/lib/acceso'
 import Icono from '@/components/Icono'
 import LogoPin from '@/components/LogoPin'
+import BotonAvisos from '@/components/BotonAvisos'
 
 // Minutos de inactividad antes de cerrar la sesión
 const MINUTOS_INACTIVIDAD = 30
@@ -186,6 +187,7 @@ export default function Sidebar() {
                 )
               })}
             </div>
+            {usuario && <div className="mt-4"><BotonAvisos usuario={usuario} /></div>}
             {usuario && (
               <div className="mt-4 pt-3 border-t border-[#E3E8EF] flex items-center gap-3">
                 <span className="w-8 h-8 rounded-full bg-[#E8EEF6] text-[#1F3F66] text-xs font-bold flex items-center justify-center shrink-0">{usuario.slice(0, 2).toUpperCase()}</span>
@@ -237,6 +239,7 @@ export default function Sidebar() {
           <div className="p-2 border-t border-[#E3E8EF]">
             {usuario ? (
               <>
+                <BotonAvisos usuario={usuario} compacto={collapsed} />
                 {!collapsed && (
                   <div className="flex items-center gap-2 px-3 py-2">
                     <span className="w-8 h-8 rounded-full bg-[#E8EEF6] text-[#1F3F66] text-xs font-bold flex items-center justify-center shrink-0">{usuario.slice(0, 2).toUpperCase()}</span>

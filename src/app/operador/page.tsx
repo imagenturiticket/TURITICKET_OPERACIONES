@@ -504,12 +504,14 @@ function Omitir({ supabase, sesion, hoy, momento, grupo, onCerrar, onListo }: an
   const [error, setError] = useState('')
   async function elegir(motivo: string) {
     setGuardando(true); setError('')
-    const { error } = await supabase.from('revisiones_unidad').insert({
+    const { data: guardada, error } = await supabase.from('revisiones_unidad').insert({
       fecha: hoy, momento, operador_id: sesion.id, unidad_id: grupo.unidadId,
       asignacion_id: grupo.asigs[0]?.id || null, omitida: true, motivo_omision: motivo,
-    })
+    }).select('id').single()
     setGuardando(false)
     if (error) { setError('No se pudo guardar. Revisa tu internet e intenta otra vez.'); return }
+    // "No pude hacer la revisión" no avisa a Zeus (solo queda registrado): así lo pidió
+    void guardada
     onListo()
   }
   return (
@@ -647,13 +649,15 @@ function Revision({ supabase, sesion, momento, grupo, hoy, onCancelar, onTermina
 
     setEnviando('Guardando…')
     const kmNum = parseInt(borrador.current.km || km, 10) || null
-    const { error } = await supabase.from('revisiones_unidad').insert({
+    const { data: guardada, error } = await supabase.from('revisiones_unidad').insert({
       fecha: hoy, momento, operador_id: sesion.id, unidad_id: grupo.unidadId, asignacion_id: grupo.asigs[0]?.id || null,
       fotos: rutas,
       aceite: esSalida ? niveles.aceite : null, anticongelante: esSalida ? niveles.anticongelante : null, gasolina: esSalida ? niveles.gasolina : null,
       kilometraje: kmNum, todo_bien: todoBien, audio: rutaAudio, nota: nota || null,
-    })
+    }).select('id').single()
     if (error) { setEnviando(''); setError('No se pudo guardar. Revisa tu internet e intenta de nuevo.'); return }
+    // Si hay algo que atender, la oficina recibe aviso en su celular
+    if (guardada?.id) fetch('/api/avisos/revision', { method: 'POST', body: JSON.stringify({ id: guardada.id }) }).catch(() => {})
     if (kmNum) {
       await supabase.from('kilometraje_unidades').insert({
         unidad_id: grupo.unidadId, kilometraje: kmNum, fecha: hoy, notas: `Revisión de ${momento} · ${sesion.nombre}`,
