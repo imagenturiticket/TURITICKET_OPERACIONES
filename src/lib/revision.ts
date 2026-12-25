@@ -3,9 +3,9 @@
 // Lo usan /operador (los operadores) y /revisiones (administración)
 // ============================================================
 
-// A partir de esta fecha el sobre se bloquea hasta hacer la revisión.
-// Antes de esa fecha es "semana de práctica": se les pide, pero pueden ver su sobre.
-export const BLOQUEO_DESDE = '2026-12-28'
+// El sobre se bloquea hasta hacer la revisión de salida del día.
+// (Si algún día se quiere un periodo de práctica, poner aquí la fecha en que empieza el bloqueo.)
+export const BLOQUEO_DESDE = '2026-12-25'
 
 export const BUCKET = 'revisiones'
 
