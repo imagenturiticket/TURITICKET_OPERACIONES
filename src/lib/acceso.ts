@@ -54,6 +54,7 @@ export const RUTAS_PUBLICAS = [
   '/operador.webmanifest',  // Para instalarla en el inicio del celular
   '/iconos',                // Íconos de la app de operadores
   '/sync-oficina.js',       // Lo usa la tarea de las 10 pm para pasar los manifiestos de la app de oficina
+  '/limpieza-fotos.js',     // Lo usa la misma tarea para borrar fotos de más de 75 días
 ]
 
 /** true si el correo tiene acceso total (administración). */

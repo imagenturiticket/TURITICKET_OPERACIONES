@@ -247,6 +247,7 @@ function FilaFotos({ supabase, fotos, onAbrir }: { supabase: any; fotos: any; on
           <div key={f.clave}>
             {url
               ? <img src={url} alt={f.titulo} loading="lazy" onClick={() => onAbrir({ url, titulo: f.titulo })}
+                  onError={e => { const el = e.currentTarget; el.onerror = null; el.style.display = 'none'; el.insertAdjacentHTML('afterend', '<div class="w-full aspect-[4/3] rounded-lg bg-[#F1F4F8] flex items-center justify-center text-center text-[#8592A6] text-[11px] px-1">Borrada (más de 75 días)</div>') }}
                   className="w-full aspect-[4/3] object-cover rounded-lg cursor-zoom-in bg-[#F1F4F8]" />
               : <div className="w-full aspect-[4/3] rounded-lg bg-[#F1F4F8] flex items-center justify-center text-[#9AA7B8] text-xs">Sin foto</div>}
             <p className="text-[11px] text-[#6B7A90] mt-1 text-center">{f.titulo.charAt(0) + f.titulo.slice(1).toLowerCase()}</p>
