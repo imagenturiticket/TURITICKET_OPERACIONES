@@ -35,7 +35,7 @@ const mismaUnidad = (a, b) => !!a && !!b && norm(a) === norm(b)
 async function api(ruta, op = {}) {
   const r = await fetch(U + '/rest/v1/' + ruta, { ...op, headers: { ...H, ...(op.headers || {}) } })
   if (!r.ok) throw new Error(ruta + ': ' + r.status + ' ' + (await r.text()))
-  return r.status === 204 ? null : r.json()
+  return r.status === 204 || r.status === 201 ? null : r.json()
 }
 
 export async function sincronizar(DATOS) {
