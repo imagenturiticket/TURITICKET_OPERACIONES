@@ -5,6 +5,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { createClient } from '@/lib/supabase'
 import { esAdmin, esRutaDeTodos } from '@/lib/acceso'
 import Icono from '@/components/Icono'
+import LogoPin from '@/components/LogoPin'
 
 // Minutos de inactividad antes de cerrar la sesión
 const MINUTOS_INACTIVIDAD = 30
@@ -129,7 +130,7 @@ export default function Sidebar() {
     <>
       <aside className={`flex flex-col bg-white border-r border-[#E3E8EF] transition-all duration-300 ${collapsed ? 'w-16' : 'w-56'} h-screen sticky top-0 shrink-0`}>
         <div className="flex items-center gap-2.5 px-3 h-16 border-b border-[#E3E8EF]">
-          <span className="w-9 h-9 rounded-lg bg-[#1F3F66] text-white flex items-center justify-center shrink-0"><Icono n="camioneta" /></span>
+          <LogoPin className="w-8 h-9 shrink-0" />
           {!collapsed && (
             <div className="leading-tight min-w-0">
               <p className="font-bold text-[#1F3F66] tracking-tight">Turiticket</p>

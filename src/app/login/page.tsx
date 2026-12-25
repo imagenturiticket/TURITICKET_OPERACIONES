@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
-import Icono from '@/components/Icono'
+import LogoPin from '@/components/LogoPin'
 
 export default function Login() {
   const [usuario, setUsuario] = useState('')
@@ -34,7 +34,7 @@ export default function Login() {
     <div className="min-h-screen bg-[#F5F7FA] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl p-8 w-full max-w-sm">
         <div className="text-center mb-8">
-          <span className="w-12 h-12 rounded-xl bg-[#1F3F66] text-white inline-flex items-center justify-center"><Icono n="camioneta" className="w-6 h-6" /></span>
+          <LogoPin className="w-14 h-16 mx-auto" />
           <h1 className="text-2xl font-bold text-[#1F3F66] mt-3 tracking-tight">Turiticket</h1>
           <p className="text-[#6B7A90] text-sm mt-0.5">Operaciones</p>
         </div>

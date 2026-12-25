@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { ordenarOperadores } from '@/lib/operadores'
+import LogoPin from '@/components/LogoPin'
 import {
   FOTOS, NIVELES, GASOLINA, MOTIVOS_OMISION, BLOQUEO_DESDE,
   hoyLocal, huellaPin, comprimirFoto, subirArchivo, slug,
@@ -65,7 +66,7 @@ function Icono({ n, className = 'w-5 h-5', grosor = 1.8 }: { n: string; classNam
 function Marca() {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="w-9 h-9 rounded-lg bg-[#1F3F66] text-white flex items-center justify-center"><Icono n="camioneta" className="w-5 h-5" /></span>
+      <LogoPin className="w-8 h-9 shrink-0" />
       <span className="leading-tight">
         <span className="block font-bold text-[#1F3F66] tracking-tight">Turiticket</span>
         <span className="block text-xs text-[#6B7A90]">Operadores</span>
