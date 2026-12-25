@@ -30,12 +30,13 @@ export default function Revisiones() {
   const [error, setError] = useState('')
   const [foto, setFoto] = useState<null | { url: string; titulo: string }>(null)
   const [anteriores, setAnteriores] = useState<Record<string, any>>({})
+  const [mans, setMans] = useState<any[]>([])
 
   async function cargar() {
     setCargando(true); setError('')
     const [r, a, o] = await Promise.all([
       supabase.from('revisiones_unidad').select('*, operadores(nombre), unidades(nombre)').eq('fecha', fecha).order('created_at'),
-      supabase.from('asignaciones').select('id, tipo, destino, operador_id, unidad_id, operadores(nombre), unidades(nombre)').eq('fecha', fecha),
+      supabase.from('asignaciones').select('id, tipo, destino, nota, hora_inicio, operador_id, unidad_id, operadores(nombre), unidades(nombre)').eq('fecha', fecha).order('hora_inicio'),
       supabase.from('operadores').select('id, nombre, activo, pin_hash').eq('activo', true),
     ])
     if (r.error) setError(r.error.message.includes('revisiones_unidad')
@@ -43,6 +44,8 @@ export default function Revisiones() {
       : 'No se pudieron cargar las revisiones: ' + r.error.message)
     setRevs(r.data || []); setAsigs(a.data || []); setOps(ordenarOperadores(o.data || []))
     setAnteriores({})
+    const m = await supabase.from('manifiestos').select('asignacion_id, tour').eq('fecha', fecha)
+    setMans(m.data || [])
     setCargando(false)
   }
   useEffect(() => { cargar() }, [fecha]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -81,9 +84,31 @@ export default function Revisiones() {
   }
   const estiloAlerta: Record<string, string> = { rojo: 'border-red-200 bg-red-50', amarillo: 'border-yellow-200 bg-yellow-50', gris: 'border-[#D5DCE6] bg-white' }
 
-  // Revisiones agrupadas por unidad
-  const porUnidad: Record<string, any[]> = {}
-  for (const r of revs) (porUnidad[r.unidades?.nombre || 'Sin unidad'] ||= []).push(r)
+  // ---------- Un recuadro por servicio (tour y unidad) ----------
+  const servicios: any[] = []
+  for (const a of asigs) {
+    if (!a.unidad_id || !a.operador_id) continue
+    const k = a.operador_id + a.unidad_id
+    let sv = servicios.find(x => x.k === k)
+    if (!sv) { sv = { k, asigs: [], unidad: a.unidades?.nombre || '—', operador: a.operadores?.nombre || '—', operador_id: a.operador_id, unidad_id: a.unidad_id }; servicios.push(sv) }
+    sv.asigs.push(a)
+  }
+  // Revisiones de operadores que no tienen asignación ese día
+  for (const r of revs) {
+    const k = r.operador_id + r.unidad_id
+    if (!servicios.find(x => x.k === k)) servicios.push({ k, asigs: [], unidad: r.unidades?.nombre || '—', operador: r.operadores?.nombre || '—', operador_id: r.operador_id, unidad_id: r.unidad_id })
+  }
+  const nombreServicio = (a: any) => {
+    const man = mans.find(m => m.asignacion_id === a.id)
+    if (man?.tour) return man.tour
+    const t = (a.tipo || '').toLowerCase()
+    const d = (a.destino || '').toLowerCase().replace(/(^|\s)(\S)/g, (_: string, e: string, l: string) => e + l.toUpperCase())
+    if (t === 'tour') return `Tour ${d}`.trim()
+    if (t === 'renta') { const c = (a.nota || '').match(/Cliente:([^|]*)/i); return c ? `Renta · ${c[1].trim()}` : 'Renta' }
+    if (t === 'local') return 'Servicios locales'
+    if (t === 'oficina') return 'Oficina'
+    return d || a.tipo || 'Servicio'
+  }
 
   return (
     <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-6">
@@ -115,61 +140,78 @@ export default function Revisiones() {
           </div>
         )}
 
-        {!cargando && !revs.length && !error && <p className="text-[#8592A6] mb-8">Todavía no hay revisiones este día.</p>}
+        {!cargando && !servicios.length && !error && <p className="text-[#8592A6] mb-8">No hay servicios ni revisiones este día.</p>}
 
-        {Object.entries(porUnidad).map(([unidad, lista]) => (
-          <div key={unidad} className="mb-8">
-            <h2 className="text-xl font-semibold mb-3">{unidad}</h2>
-            <div className="space-y-4">
-              {lista.map(r => {
-                const ant = anteriores[r.id]
-                return (
-                  <div key={r.id} className="bg-white border border-[#E3E8EF] rounded-xl p-4">
-                    <div className="flex flex-wrap items-center gap-2 text-sm mb-3">
-                      <span className={`px-2 py-0.5 rounded-full font-semibold ${r.momento === 'salida' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
-                        {r.momento === 'salida' ? 'Salida' : 'Regreso'}
-                      </span>
-                      <span className="font-semibold">{r.operadores?.nombre}</span>
-                      <span className="text-[#6B7A90]">{hora(r.created_at)}</span>
-                      {r.omitida && <span className="px-2 py-0.5 rounded-full bg-[#E3E8EF]">Sin revisión · {r.motivo_omision}</span>}
-                      {r.kilometraje && <span className="text-[#4A5A70]">🔢 {Number(r.kilometraje).toLocaleString('es-MX')} km</span>}
-                      {r.aceite && <span className={`px-2 py-0.5 rounded-full ${colorNivel(r.aceite)}`}>🛢️ Aceite: {textoNivel(r.aceite)}</span>}
-                      {r.anticongelante && <span className={`px-2 py-0.5 rounded-full ${colorNivel(r.anticongelante)}`}>💧 Anticongelante: {textoNivel(r.anticongelante)}</span>}
-                      {r.gasolina && <span className={`px-2 py-0.5 rounded-full ${colorNivel(r.gasolina)}`}>⛽ Gasolina: {textoNivel(r.gasolina)}</span>}
-                      {r.todo_bien === true && <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-700">✅ Todo bien</span>}
-                      {r.todo_bien === false && <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700">⚠️ Reportó algo</span>}
-                    </div>
-
-                    {(r.audio || r.nota) && (
-                      <div className="mb-3 bg-[#F5F7FA] rounded-lg p-3">
-                        {r.audio && <audio controls src={urlArchivo(supabase, r.audio)} className="w-full max-w-md" />}
-                        {r.nota && <p className="text-sm mt-1">📝 {r.nota}</p>}
-                      </div>
-                    )}
-
-                    {!r.omitida && <FilaFotos supabase={supabase} fotos={r.fotos} onAbrir={setFoto} />}
-
-                    {!r.omitida && (
-                      <button onClick={() => verAnterior(r)} className="mt-3 text-sm text-[#1F3F66] hover:text-[#183252]">
-                        {ant ? 'Ocultar revisión anterior' : '↔ Comparar con la revisión anterior de esta unidad'}
-                      </button>
-                    )}
-                    {ant === 'ninguna' && <p className="text-[#8592A6] text-sm mt-2">No hay revisión anterior de esta unidad.</p>}
-                    {ant && ant !== 'ninguna' && (
-                      <div className="mt-3 border-t border-[#E3E8EF] pt-3">
-                        <p className="text-sm text-[#6B7A90] mb-2">
-                          Anterior: {ant.momento === 'salida' ? 'salida' : 'regreso'} de {ant.operadores?.nombre} · {new Date(ant.created_at).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                          {ant.kilometraje ? ` · ${Number(ant.kilometraje).toLocaleString('es-MX')} km` : ''}
-                        </p>
-                        <FilaFotos supabase={supabase} fotos={ant.fotos} onAbrir={setFoto} />
-                      </div>
-                    )}
+        <div className="space-y-5 mb-10">
+          {servicios.map(sv => {
+            const salida = revs.find(r => r.momento === 'salida' && r.operador_id === sv.operador_id && r.unidad_id === sv.unidad_id)
+            const regreso = revs.find(r => r.momento === 'regreso' && r.operador_id === sv.operador_id && r.unidad_id === sv.unidad_id)
+            const estado = regreso ? { t: 'Unidad entregada', c: 'bg-green-100 text-green-800' }
+              : salida ? { t: 'En servicio', c: 'bg-blue-100 text-blue-800' }
+              : { t: 'Sin revisión de salida', c: 'bg-amber-100 text-amber-800' }
+            const recorridos = salida?.kilometraje && regreso?.kilometraje ? regreso.kilometraje - salida.kilometraje : null
+            return (
+              <section key={sv.k} className="bg-white border border-[#D5DCE6] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,.05)]">
+                {/* Encabezado: tour y unidad */}
+                <header className="px-5 py-4 bg-[#F7F9FB] border-b border-[#E3E8EF] flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <div className="min-w-0 mr-auto">
+                    <p className="text-lg font-bold leading-tight">{sv.asigs.length ? [...new Set(sv.asigs.map(nombreServicio))].join(' + ') : 'Sin servicio asignado'}</p>
+                    <p className="flex flex-wrap items-center gap-2 mt-1.5">
+                      <span className="text-sm font-bold text-white bg-[#1F3F66] rounded-md px-2.5 py-0.5">{sv.unidad}</span>
+                      <span className="text-sm font-medium text-[#4A5A70]">{sv.operador}</span>
+                    </p>
                   </div>
-                )
-              })}
-            </div>
-          </div>
-        ))}
+                  {recorridos !== null && <span className="text-sm text-[#4A5A70]">Recorrió <b className="text-[#14213D]">{recorridos.toLocaleString('es-MX')} km</b></span>}
+                  <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${estado.c}`}>{estado.t}</span>
+                </header>
+
+                <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#E3E8EF]">
+                  {[['salida', salida], ['regreso', regreso]].map(([momento, r]: any) => (
+                    <div key={momento} className="p-5">
+                      <div className="flex items-center gap-2 mb-3">
+                        <span className={`text-xs font-bold uppercase tracking-wide ${momento === 'salida' ? 'text-green-700' : 'text-blue-700'}`}>{momento === 'salida' ? 'Salida' : 'Regreso'}</span>
+                        {r && <span className="text-sm text-[#6B7A90]">{hora(r.created_at)}</span>}
+                      </div>
+                      {!r && <p className="text-sm text-[#8592A6]">{momento === 'salida' ? 'Todavía no hace la revisión de salida.' : 'Todavía no entrega la unidad.'}</p>}
+                      {r?.omitida && <p className="text-sm rounded-lg bg-[#F1F4F8] px-3 py-2">Entró sin revisión: <b>{r.motivo_omision}</b></p>}
+                      {r && !r.omitida && (
+                        <>
+                          <div className={`grid ${momento === 'salida' ? 'grid-cols-3 sm:grid-cols-5' : 'grid-cols-2'} gap-2`}>
+                            <Dato titulo="Kilometraje" valor={r.kilometraje ? Number(r.kilometraje).toLocaleString('es-MX') : '—'} />
+                            {momento === 'salida' && <Dato titulo="Aceite" valor={textoNivel(r.aceite)} nivel={r.aceite} />}
+                            {momento === 'salida' && <Dato titulo="Anticongelante" valor={textoNivel(r.anticongelante)} nivel={r.anticongelante} />}
+                            {momento === 'salida' && <Dato titulo="Gasolina" valor={textoNivel(r.gasolina)} nivel={r.gasolina} />}
+                            <Dato titulo="Unidad" valor={r.todo_bien === false ? 'Reportó algo' : 'Todo bien'} alerta={r.todo_bien === false} />
+                          </div>
+                          {(r.audio || r.nota) && (
+                            <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3">
+                              {r.audio && <audio controls src={urlArchivo(supabase, r.audio)} className="w-full" />}
+                              {r.nota && <p className="text-sm text-red-900 mt-1">{r.nota}</p>}
+                            </div>
+                          )}
+                          <div className="mt-3"><FilaFotos supabase={supabase} fotos={r.fotos} onAbrir={setFoto} /></div>
+                          <button onClick={() => verAnterior(r)} className="mt-2 text-sm text-[#1F3F66] hover:text-[#183252]">
+                            {anteriores[r.id] ? 'Ocultar revisión anterior' : '↔ Comparar con la revisión anterior'}
+                          </button>
+                          {anteriores[r.id] === 'ninguna' && <p className="text-[#8592A6] text-sm mt-1">No hay revisión anterior de esta unidad.</p>}
+                          {anteriores[r.id] && anteriores[r.id] !== 'ninguna' && (
+                            <div className="mt-2 border-t border-[#E3E8EF] pt-2">
+                              <p className="text-xs text-[#6B7A90] mb-2">
+                                Anterior: {anteriores[r.id].momento} de {anteriores[r.id].operadores?.nombre} · {new Date(anteriores[r.id].created_at).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                {anteriores[r.id].kilometraje ? ` · ${Number(anteriores[r.id].kilometraje).toLocaleString('es-MX')} km` : ''}
+                              </p>
+                              <FilaFotos supabase={supabase} fotos={anteriores[r.id].fotos} onAbrir={setFoto} />
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )
+          })}
+        </div>
 
         <Accesos supabase={supabase} ops={ops} onCambio={cargar} />
       </div>
@@ -181,6 +223,17 @@ export default function Revisiones() {
           <p className="text-[#6B7A90] text-sm mt-3">Toca para cerrar</p>
         </div>
       )}
+    </div>
+  )
+}
+
+function Dato({ titulo, valor, nivel, alerta }: { titulo: string; valor: string; nivel?: string; alerta?: boolean }) {
+  const a = alerta ? 'rojo' : nivel ? alertaNivel(nivel) : 'ok'
+  const c = a === 'rojo' ? 'border-red-200 bg-red-50 text-red-800' : a === 'amarillo' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-[#E3E8EF] bg-[#F7F9FB] text-[#14213D]'
+  return (
+    <div className={`rounded-lg border px-3 py-2 ${c}`}>
+      <p className="text-[11px] text-[#6B7A90] leading-none mb-1">{titulo}</p>
+      <p className="text-base font-bold leading-tight">{valor}</p>
     </div>
   )
 }
