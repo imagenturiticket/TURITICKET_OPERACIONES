@@ -49,27 +49,27 @@ export default function Importar() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white p-6">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-6">
       <div className="max-w-4xl mx-auto">
-        <div className="mb-6"><h1 className="text-2xl font-semibold">Importar datos</h1><p className="text-gray-400 text-sm">Pega datos en formato CSV para importar masivamente</p></div>
-        <div className="bg-gray-900 rounded-xl p-4 mb-4 text-xs text-gray-400">
-          <p className="font-medium text-gray-300 mb-2">Formato CSV:</p>
-          <code className="block bg-gray-800 p-2 rounded text-green-400">fecha,tipo,destino,pax,operador,unidad,hora_inicio,hora_fin,nota<br/>2026-01-15,tour,CATEMACO,8,Rafa,Sprinter 1,,,</code>
+        <div className="mb-6"><h1 className="text-2xl font-semibold">Importar datos</h1><p className="text-[#6B7A90] text-sm">Pega datos en formato CSV para importar masivamente</p></div>
+        <div className="bg-white rounded-xl p-4 mb-4 text-xs text-[#6B7A90]">
+          <p className="font-medium text-[#4A5A70] mb-2">Formato CSV:</p>
+          <code className="block bg-[#F1F4F8] p-2 rounded text-green-600">fecha,tipo,destino,pax,operador,unidad,hora_inicio,hora_fin,nota<br/>2026-01-15,tour,CATEMACO,8,Rafa,Sprinter 1,,,</code>
         </div>
-        <div className="bg-gray-900 rounded-xl p-4 mb-4">
-          <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={8} placeholder="Pega tu CSV aquí..." className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white font-mono resize-y" />
+        <div className="bg-white rounded-xl p-4 mb-4">
+          <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={8} placeholder="Pega tu CSV aquí..." className="w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D] font-mono resize-y" />
         </div>
         <div className="flex gap-3 mb-6">
-          <button onClick={parsearCSV} disabled={!texto.trim()} className="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-40">👁 Previsualizar</button>
-          {preview.length > 0 && <button onClick={importar} disabled={importando} className="bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">{importando ? 'Importando...' : `📥 Importar ${preview.length} registros`}</button>}
+          <button onClick={parsearCSV} disabled={!texto.trim()} className="bg-[#E3E8EF] hover:bg-[#D5DCE6] px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-40">👁 Previsualizar</button>
+          {preview.length > 0 && <button onClick={importar} disabled={importando} className="bg-[#1F3F66] hover:bg-[#183252] px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 text-white">{importando ? 'Importando...' : `📥 Importar ${preview.length} registros`}</button>}
         </div>
-        {resultado && <div className="mb-4 bg-gray-900 border border-gray-700 px-4 py-3 rounded-lg text-sm">{resultado}</div>}
+        {resultado && <div className="mb-4 bg-white border border-[#D5DCE6] px-4 py-3 rounded-lg text-sm">{resultado}</div>}
         {preview.length > 0 && (
-          <div className="bg-gray-900 rounded-xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-gray-800"><p className="text-sm font-medium">{preview.length} registros listos</p></div>
+          <div className="bg-white rounded-xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#E3E8EF]"><p className="text-sm font-medium">{preview.length} registros listos</p></div>
             <table className="w-full text-xs">
-              <thead><tr className="border-b border-gray-800 text-gray-400"><th className="px-3 py-2 text-left">#</th><th className="px-3 py-2 text-left">Fecha</th><th className="px-3 py-2 text-left">Tipo</th><th className="px-3 py-2 text-left">Destino</th><th className="px-3 py-2 text-left">Operador</th><th className="px-3 py-2 text-left">Unidad</th></tr></thead>
-              <tbody>{preview.map((f,i) => <tr key={i} className={`border-b border-gray-800 ${i%2===0?'':'bg-gray-950'}`}><td className="px-3 py-2 text-gray-500">{f._idx}</td><td className="px-3 py-2">{f.fecha}</td><td className="px-3 py-2 capitalize">{f.tipo}</td><td className="px-3 py-2">{f.destino||'—'}</td><td className="px-3 py-2">{f.operador_nombre}</td><td className="px-3 py-2">{f.unidad_nombre||'—'}</td></tr>)}</tbody>
+              <thead><tr className="border-b border-[#E3E8EF] text-[#6B7A90]"><th className="px-3 py-2 text-left">#</th><th className="px-3 py-2 text-left">Fecha</th><th className="px-3 py-2 text-left">Tipo</th><th className="px-3 py-2 text-left">Destino</th><th className="px-3 py-2 text-left">Operador</th><th className="px-3 py-2 text-left">Unidad</th></tr></thead>
+              <tbody>{preview.map((f,i) => <tr key={i} className={`border-b border-[#E3E8EF] ${i%2===0?'':'bg-[#F5F7FA]'}`}><td className="px-3 py-2 text-[#8592A6]">{f._idx}</td><td className="px-3 py-2">{f.fecha}</td><td className="px-3 py-2 capitalize">{f.tipo}</td><td className="px-3 py-2">{f.destino||'—'}</td><td className="px-3 py-2">{f.operador_nombre}</td><td className="px-3 py-2">{f.unidad_nombre||'—'}</td></tr>)}</tbody>
             </table>
           </div>
         )}

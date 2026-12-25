@@ -8,16 +8,16 @@ const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env
 const TIPOS = ['tour', 'transfer', 'renta', 'local', 'oficina']
 
 const COLORES: any = {
-  tour:     { bar: 'bg-purple-500', text: 'text-purple-400', light: 'bg-purple-900' },
-  transfer: { bar: 'bg-blue-500',   text: 'text-blue-400',   light: 'bg-blue-900'   },
-  renta:    { bar: 'bg-amber-500',  text: 'text-amber-400',  light: 'bg-amber-900'  },
-  local:    { bar: 'bg-green-500',  text: 'text-green-400',  light: 'bg-green-900'  },
-  oficina:  { bar: 'bg-gray-500',   text: 'text-gray-400',   light: 'bg-gray-700'   },
+  tour:     { bar: 'bg-purple-500 text-white', text: 'text-purple-600', light: 'bg-purple-100' },
+  transfer: { bar: 'bg-blue-500 text-white',   text: 'text-blue-600',   light: 'bg-blue-100'   },
+  renta:    { bar: 'bg-amber-500 text-white',  text: 'text-amber-600',  light: 'bg-amber-100'  },
+  local:    { bar: 'bg-green-500 text-white',  text: 'text-green-600',  light: 'bg-green-100'  },
+  oficina:  { bar: 'bg-gray-500',   text: 'text-[#6B7A90]',   light: 'bg-[#E3E8EF]'   },
 }
 
 const UNIDAD_COLOR = [
-  'bg-indigo-500', 'bg-pink-500', 'bg-cyan-500', 'bg-orange-500',
-  'bg-lime-500', 'bg-rose-500', 'bg-teal-500', 'bg-violet-500', 'bg-yellow-500'
+  'bg-[#2B5283] text-white', 'bg-pink-500 text-white', 'bg-cyan-500 text-white', 'bg-orange-500 text-white',
+  'bg-lime-500 text-white', 'bg-rose-500 text-white', 'bg-teal-500 text-white', 'bg-violet-500 text-white', 'bg-yellow-500 text-white'
 ]
 
 export default function Graficas() {
@@ -78,25 +78,25 @@ export default function Graficas() {
   const nombreMes = new Date(`${mes}-15`).toLocaleString('es-MX', { month: 'long', year: 'numeric' })
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white p-6">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-6">
       <div className="max-w-5xl mx-auto space-y-6">
 
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-semibold">Gráficas</h1>
-            <p className="text-gray-400 text-sm capitalize">{nombreMes}</p>
+            <p className="text-[#6B7A90] text-sm capitalize">{nombreMes}</p>
           </div>
           <input type="month" value={mes} onChange={e => setMes(e.target.value)}
-            className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
+            className="bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]" />
         </div>
 
         {errorCarga && (
-          <div className="bg-red-950 border border-red-800 text-red-200 text-sm rounded-xl p-4">{errorCarga}</div>
+          <div className="bg-red-50 border border-red-200 text-red-800 text-sm rounded-xl p-4">{errorCarga}</div>
         )}
 
         {loading ? (
-          <div className="text-center text-gray-400 py-12">Cargando...</div>
+          <div className="text-center text-[#6B7A90] py-12">Cargando...</div>
         ) : (
           <>
             {/* Tarjetas totales por tipo */}
@@ -104,14 +104,14 @@ export default function Graficas() {
               {totalPorTipo.map(({ tipo, count }) => (
                 <div key={tipo} className={`${COLORES[tipo].light} rounded-xl p-4 text-center`}>
                   <p className={`text-3xl font-bold ${COLORES[tipo].text}`}>{count}</p>
-                  <p className="text-sm text-gray-300 capitalize mt-1">{tipo}s</p>
+                  <p className="text-sm text-[#4A5A70] capitalize mt-1">{tipo}s</p>
                 </div>
               ))}
             </div>
 
             {/* Gráfica 1 — Rendimiento por operador */}
-            <div className="bg-gray-900 rounded-xl p-5">
-              <h2 className="text-sm font-semibold text-gray-300 mb-4">📊 Servicios por operador</h2>
+            <div className="bg-white rounded-xl p-5">
+              <h2 className="text-sm font-semibold text-[#4A5A70] mb-4">Servicios por operador</h2>
               <div className="space-y-4">
                 {fijos.map(op => {
                   const r = resumenOp(op.id)
@@ -119,21 +119,21 @@ export default function Graficas() {
                     <div key={op.id}>
                       <div className="flex justify-between text-sm mb-1">
                         <span className="font-medium">{op.nombre}</span>
-                        <span className="text-gray-400">{r.total} servicios</span>
+                        <span className="text-[#6B7A90]">{r.total} servicios</span>
                       </div>
                       {/* Barra segmentada por tipo */}
-                      <div className="h-6 bg-gray-800 rounded-full overflow-hidden flex">
+                      <div className="h-6 bg-[#F1F4F8] rounded-full overflow-hidden flex">
                         {TIPOS.map(t => {
                           const pct = r.total > 0 ? Math.round((r[t] / r.total) * 100) : 0
                           return pct > 0 ? (
-                            <div key={t} className={`h-full ${COLORES[t].bar} flex items-center justify-center text-xs text-white font-medium`}
+                            <div key={t} className={`h-full ${COLORES[t].bar} flex items-center justify-center text-xs text-[#14213D] font-medium`}
                               style={{ width: `${pct}%` }} title={`${t}: ${r[t]}`}>
                               {pct > 8 ? r[t] : ''}
                             </div>
                           ) : null
                         })}
                         {/* Relleno vacío */}
-                        <div className="h-full bg-gray-800 flex-1" style={{ width: `${Math.max(0, 100 - Math.round((r.total / maxTotalOp) * 100))}%` }} />
+                        <div className="h-full bg-[#F1F4F8] flex-1" style={{ width: `${Math.max(0, 100 - Math.round((r.total / maxTotalOp) * 100))}%` }} />
                       </div>
                       {/* Leyenda pequeña */}
                       <div className="flex gap-3 mt-1 flex-wrap">
@@ -148,16 +148,16 @@ export default function Graficas() {
             </div>
 
             {/* Gráfica 2 — Distribución por tipo */}
-            <div className="bg-gray-900 rounded-xl p-5">
-              <h2 className="text-sm font-semibold text-gray-300 mb-4">🥧 Distribución por tipo de servicio</h2>
+            <div className="bg-white rounded-xl p-5">
+              <h2 className="text-sm font-semibold text-[#4A5A70] mb-4">Distribución por tipo de servicio</h2>
               <div className="space-y-3">
                 {totalPorTipo.map(({ tipo, count }) => (
                   <div key={tipo}>
                     <div className="flex justify-between text-sm mb-1">
                       <span className={`capitalize font-medium ${COLORES[tipo].text}`}>{tipo}</span>
-                      <span className="text-gray-400">{count} — {asignaciones.length > 0 ? Math.round((count / asignaciones.length) * 100) : 0}%</span>
+                      <span className="text-[#6B7A90]">{count} — {asignaciones.length > 0 ? Math.round((count / asignaciones.length) * 100) : 0}%</span>
                     </div>
-                    <div className="h-4 bg-gray-800 rounded-full overflow-hidden">
+                    <div className="h-4 bg-[#F1F4F8] rounded-full overflow-hidden">
                       <div className={`h-full ${COLORES[tipo].bar} rounded-full transition-all duration-500`}
                         style={{ width: `${asignaciones.length > 0 ? Math.round((count / maxTipo) * 100) : 0}%` }} />
                     </div>
@@ -167,30 +167,30 @@ export default function Graficas() {
             </div>
 
             {/* Gráfica 3 — Comparativa operadores (tabla) */}
-            <div className="bg-gray-900 rounded-xl overflow-hidden">
-              <div className="px-5 py-4 border-b border-gray-800">
-                <h2 className="text-sm font-semibold text-gray-300">📋 Comparativa detallada</h2>
+            <div className="bg-white rounded-xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#E3E8EF]">
+                <h2 className="text-sm font-semibold text-[#4A5A70]">Comparativa detallada</h2>
               </div>
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-800 bg-gray-800">
-                    <th className="text-left px-4 py-3 text-gray-400 font-medium">Operador</th>
+                  <tr className="border-b border-[#E3E8EF] bg-[#F1F4F8]">
+                    <th className="text-left px-4 py-3 text-[#6B7A90] font-medium">Operador</th>
                     {TIPOS.map(t => (
                       <th key={t} className={`px-3 py-3 text-center font-medium capitalize ${COLORES[t].text}`}>{t}</th>
                     ))}
-                    <th className="px-3 py-3 text-center text-white font-medium">Total</th>
+                    <th className="px-3 py-3 text-center text-[#14213D] font-medium">Total</th>
                   </tr>
                 </thead>
                 <tbody>
                   {fijos.map((op, i) => {
                     const r = resumenOp(op.id)
                     return (
-                      <tr key={op.id} className={`border-b border-gray-800 ${i % 2 === 0 ? '' : 'bg-gray-950'}`}>
+                      <tr key={op.id} className={`border-b border-[#E3E8EF] ${i % 2 === 0 ? '' : 'bg-[#F5F7FA]'}`}>
                         <td className="px-4 py-3 font-medium">{op.nombre}</td>
                         {TIPOS.map(t => (
                           <td key={t} className={`px-3 py-3 text-center ${COLORES[t].text}`}>{r[t] || '—'}</td>
                         ))}
-                        <td className="px-3 py-3 text-center font-bold text-white">{r.total}</td>
+                        <td className="px-3 py-3 text-center font-bold text-[#14213D]">{r.total}</td>
                       </tr>
                     )
                   })}
@@ -199,8 +199,8 @@ export default function Graficas() {
             </div>
 
             {/* Gráfica 4 — Uso de unidades */}
-            <div className="bg-gray-900 rounded-xl p-5">
-              <h2 className="text-sm font-semibold text-gray-300 mb-4">🚐 Uso de unidades</h2>
+            <div className="bg-white rounded-xl p-5">
+              <h2 className="text-sm font-semibold text-[#4A5A70] mb-4">Uso de unidades</h2>
               <div className="space-y-4">
                 {unidades.filter(u => resumenUni(u.id).total > 0).sort((a, b) => resumenUni(b.id).total - resumenUni(a.id).total).map((u, idx) => {
                   const r = resumenUni(u.id)
@@ -208,13 +208,13 @@ export default function Graficas() {
                     <div key={u.id}>
                       <div className="flex justify-between text-sm mb-1">
                         <span className="font-medium">{u.nombre}</span>
-                        <span className="text-gray-400">{r.total} servicios</span>
+                        <span className="text-[#6B7A90]">{r.total} servicios</span>
                       </div>
-                      <div className="h-6 bg-gray-800 rounded-full overflow-hidden flex">
+                      <div className="h-6 bg-[#F1F4F8] rounded-full overflow-hidden flex">
                         {TIPOS.map(t => {
                           const pct = r.total > 0 ? Math.round((r[t] / r.total) * 100) : 0
                           return pct > 0 ? (
-                            <div key={t} className={`h-full ${COLORES[t].bar} flex items-center justify-center text-xs text-white font-medium`}
+                            <div key={t} className={`h-full ${COLORES[t].bar} flex items-center justify-center text-xs text-[#14213D] font-medium`}
                               style={{ width: `${pct}%` }} title={`${t}: ${r[t]}`}>
                               {pct > 8 ? r[t] : ''}
                             </div>
@@ -230,7 +230,7 @@ export default function Graficas() {
                   )
                 })}
                 {unidades.filter(u => resumenUni(u.id).total === 0).length > 0 && (
-                  <p className="text-xs text-gray-600 mt-2">
+                  <p className="text-xs text-[#9AA7B8] mt-2">
                     Sin uso: {unidades.filter(u => resumenUni(u.id).total === 0).map(u => u.nombre).join(', ')}
                   </p>
                 )}

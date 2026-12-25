@@ -95,40 +95,40 @@ export default function Reportes() {
   }
 
   const TIPOS: any = {
-    unidad_sucia: { label: 'Unidad sucia', color: 'bg-orange-900 text-orange-200' },
-    llegada_tarde: { label: 'Llegada tarde', color: 'bg-yellow-900 text-yellow-200' },
-    falta: { label: 'Falta', color: 'bg-red-900 text-red-200' },
-    otro: { label: 'Otro', color: 'bg-gray-700 text-gray-200' },
+    unidad_sucia: { label: 'Unidad sucia', color: 'bg-orange-100 text-orange-800' },
+    llegada_tarde: { label: 'Llegada tarde', color: 'bg-yellow-100 text-yellow-800' },
+    falta: { label: 'Falta', color: 'bg-red-100 text-red-800' },
+    otro: { label: 'Otro', color: 'bg-[#E3E8EF] text-[#1E2B45]' },
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white p-6">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-6">
       <div className="max-w-5xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-2xl font-semibold">Reportes de incidencias</h1>
-            <p className="text-gray-400 text-sm">Unidades sucias, faltas y llegadas tarde</p>
+            <p className="text-[#6B7A90] text-sm">Unidades sucias, faltas y llegadas tarde</p>
           </div>
-          <button onClick={() => setMostrarForm(!mostrarForm)} className="bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-lg text-sm font-medium">
+          <button onClick={() => setMostrarForm(!mostrarForm)} className="bg-[#1F3F66] hover:bg-[#183252] px-4 py-2 rounded-lg text-sm font-medium text-white">
             {mostrarForm ? 'Cancelar' : '+ Nuevo reporte'}
           </button>
         </div>
 
-        {mensaje && <div className={`mb-4 border px-4 py-3 rounded-lg text-sm ${mensaje.startsWith('❌') ? 'bg-red-950 border-red-800 text-red-200' : 'bg-gray-900 border-gray-700'}`}>{mensaje}</div>}
+        {mensaje && <div className={`mb-4 border px-4 py-3 rounded-lg text-sm ${mensaje.startsWith('❌') ? 'bg-red-50 border-red-200 text-red-800' : 'bg-white border-[#D5DCE6]'}`}>{mensaje}</div>}
 
         {mostrarForm && (
-          <div className="bg-gray-900 rounded-xl p-5 mb-6 border border-gray-700">
-            <h2 className="text-sm font-medium text-gray-300 mb-4">Nuevo reporte</h2>
+          <div className="bg-white rounded-xl p-5 mb-6 border border-[#D5DCE6]">
+            <h2 className="text-sm font-medium text-[#4A5A70] mb-4">Nuevo reporte</h2>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
               <div>
-                <label className="text-xs text-gray-400 block mb-1">Fecha</label>
+                <label className="text-xs text-[#6B7A90] block mb-1">Fecha</label>
                 <input type="date" value={form.fecha} onChange={e => setForm({...form, fecha: e.target.value})}
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
+                  className="w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]" />
               </div>
               <div>
-                <label className="text-xs text-gray-400 block mb-1">Tipo de incidencia</label>
+                <label className="text-xs text-[#6B7A90] block mb-1">Tipo de incidencia</label>
                 <select value={form.tipo} onChange={e => setForm({...form, tipo: e.target.value})}
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white">
+                  className="w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]">
                   <option value="unidad_sucia">Unidad sucia</option>
                   <option value="llegada_tarde">Llegada tarde</option>
                   <option value="falta">Falta</option>
@@ -136,27 +136,27 @@ export default function Reportes() {
                 </select>
               </div>
               <div>
-                <label className="text-xs text-gray-400 block mb-1">Unidad</label>
+                <label className="text-xs text-[#6B7A90] block mb-1">Unidad</label>
                 <div className="flex gap-2">
                   <select value={form.unidad_id} onChange={e => { setForm({...form, unidad_id: e.target.value}); if(e.target.value) buscarUltimoOperador(e.target.value, form.fecha) }}
-                    className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white">
+                    className="flex-1 bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]">
                     <option value="">Seleccionar...</option>
                     {unidades.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}
                   </select>
                 </div>
               </div>
               <div>
-                <label className="text-xs text-gray-400 block mb-1">Operador responsable</label>
+                <label className="text-xs text-[#6B7A90] block mb-1">Operador responsable</label>
                 <select value={form.operador_responsable_id} onChange={e => setForm({...form, operador_responsable_id: e.target.value})}
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white">
+                  className="w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]">
                   <option value="">Seleccionar...</option>
                   {operadores.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}
                 </select>
               </div>
               <div>
-                <label className="text-xs text-gray-400 block mb-1">Reportado por</label>
+                <label className="text-xs text-[#6B7A90] block mb-1">Reportado por</label>
                 <select value={form.reportado_por_id} onChange={e => setForm({...form, reportado_por_id: e.target.value})}
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white">
+                  className="w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]">
                   <option value="">Seleccionar...</option>
                   {operadores.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}
                 </select>
@@ -165,61 +165,61 @@ export default function Reportes() {
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={form.bono_descontado} onChange={e => setForm({...form, bono_descontado: e.target.checked})}
                     className="w-4 h-4 rounded" />
-                  <span className="text-sm text-gray-300">Descontar bono ($100)</span>
+                  <span className="text-sm text-[#4A5A70]">Descontar bono ($100)</span>
                 </label>
               </div>
             </div>
             <div className="mb-4">
-              <label className="text-xs text-gray-400 block mb-1">Descripción</label>
+              <label className="text-xs text-[#6B7A90] block mb-1">Descripción</label>
               <textarea value={form.descripcion} onChange={e => setForm({...form, descripcion: e.target.value})}
                 rows={2} placeholder="Describe la incidencia..."
-                className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white resize-none" />
+                className="w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D] resize-none" />
             </div>
             <button onClick={guardar} disabled={guardando}
-              className="bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
+              className="bg-[#1F3F66] hover:bg-[#183252] px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 text-white">
               {guardando ? 'Guardando...' : 'Guardar reporte'}
             </button>
           </div>
         )}
 
-        {loading ? <div className="text-center text-gray-400 py-12">Cargando...</div> : (
-          <div className="bg-gray-900 rounded-xl overflow-hidden">
+        {loading ? <div className="text-center text-[#6B7A90] py-12">Cargando...</div> : (
+          <div className="bg-white rounded-xl overflow-hidden">
             {reportes.length === 0 ? (
-              <div className="text-center text-gray-500 py-12">No hay reportes registrados</div>
+              <div className="text-center text-[#8592A6] py-12">No hay reportes registrados</div>
             ) : (
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-800">
-                    <th className="text-left px-4 py-3 text-gray-400 font-medium">Fecha</th>
-                    <th className="text-left px-4 py-3 text-gray-400 font-medium">Tipo</th>
-                    <th className="text-left px-4 py-3 text-gray-400 font-medium">Unidad</th>
-                    <th className="text-left px-4 py-3 text-gray-400 font-medium">Responsable</th>
-                    <th className="text-left px-4 py-3 text-gray-400 font-medium">Reportó</th>
-                    <th className="text-left px-4 py-3 text-gray-400 font-medium">Bono</th>
-                    <th className="text-left px-4 py-3 text-gray-400 font-medium">Descripción</th>
+                  <tr className="border-b border-[#E3E8EF]">
+                    <th className="text-left px-4 py-3 text-[#6B7A90] font-medium">Fecha</th>
+                    <th className="text-left px-4 py-3 text-[#6B7A90] font-medium">Tipo</th>
+                    <th className="text-left px-4 py-3 text-[#6B7A90] font-medium">Unidad</th>
+                    <th className="text-left px-4 py-3 text-[#6B7A90] font-medium">Responsable</th>
+                    <th className="text-left px-4 py-3 text-[#6B7A90] font-medium">Reportó</th>
+                    <th className="text-left px-4 py-3 text-[#6B7A90] font-medium">Bono</th>
+                    <th className="text-left px-4 py-3 text-[#6B7A90] font-medium">Descripción</th>
                     <th className="px-4 py-3"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {reportes.map((r, i) => (
-                    <tr key={r.id} className={`border-b border-gray-800 ${i%2===0?'':'bg-gray-950'}`}>
-                      <td className="px-4 py-3 text-gray-300">{r.fecha}</td>
+                    <tr key={r.id} className={`border-b border-[#E3E8EF] ${i%2===0?'':'bg-[#F5F7FA]'}`}>
+                      <td className="px-4 py-3 text-[#4A5A70]">{r.fecha}</td>
                       <td className="px-4 py-3">
-                        <span className={`text-xs px-2 py-1 rounded-full ${TIPOS[r.tipo]?.color || 'bg-gray-700 text-gray-200'}`}>
+                        <span className={`text-xs px-2 py-1 rounded-full ${TIPOS[r.tipo]?.color || 'bg-[#E3E8EF] text-[#1E2B45]'}`}>
                           {TIPOS[r.tipo]?.label || r.tipo}
                         </span>
                       </td>
                       <td className="px-4 py-3 font-medium">{r.unidades?.nombre || '—'}</td>
-                      <td className="px-4 py-3 text-red-400 font-medium">{r.operador_resp?.nombre || '—'}</td>
-                      <td className="px-4 py-3 text-gray-400">{r.reportado_por?.nombre || '—'}</td>
+                      <td className="px-4 py-3 text-red-600 font-medium">{r.operador_resp?.nombre || '—'}</td>
+                      <td className="px-4 py-3 text-[#6B7A90]">{r.reportado_por?.nombre || '—'}</td>
                       <td className="px-4 py-3">
                         {r.bono_descontado
-                          ? <span className="text-red-400 text-xs font-medium">-$100</span>
-                          : <span className="text-gray-500 text-xs">Sin descuento</span>}
+                          ? <span className="text-red-600 text-xs font-medium">-$100</span>
+                          : <span className="text-[#8592A6] text-xs">Sin descuento</span>}
                       </td>
-                      <td className="px-4 py-3 text-gray-400 text-xs max-w-xs truncate">{r.descripcion || '—'}</td>
+                      <td className="px-4 py-3 text-[#6B7A90] text-xs max-w-xs truncate">{r.descripcion || '—'}</td>
                       <td className="px-4 py-3">
-                        <button onClick={() => eliminar(r.id)} className="text-gray-500 hover:text-red-400 text-lg">×</button>
+                        <button onClick={() => eliminar(r.id)} className="text-[#8592A6] hover:text-red-600 text-lg">×</button>
                       </td>
                     </tr>
                   ))}

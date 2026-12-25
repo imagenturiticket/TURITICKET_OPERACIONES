@@ -23,11 +23,11 @@ const TIPO_EMOJI: any = {
 }
 
 const TIPO_BG: any = {
-  tour:     'bg-purple-900 text-purple-200',
-  transfer: 'bg-blue-900 text-blue-200',
-  renta:    'bg-amber-900 text-amber-200',
-  local:    'bg-green-900 text-green-200',
-  oficina:  'bg-gray-700 text-gray-300',
+  tour:     'bg-purple-100 text-purple-800',
+  transfer: 'bg-blue-100 text-blue-800',
+  renta:    'bg-amber-100 text-amber-800',
+  local:    'bg-green-100 text-green-800',
+  oficina:  'bg-[#E3E8EF] text-[#4A5A70]',
 }
 
 const DESTINOS_TOUR = [
@@ -44,22 +44,22 @@ function CampoHora({ value, onChange, placeholder }: any) {
   return (
     <input type={libre ? 'text' : 'time'} placeholder={placeholder} value={value || ''}
       onChange={e => onChange(e.target.value)}
-      className="bg-gray-800 border border-sky-800 rounded px-2 py-1 text-sm w-28 text-white" />
+      className="bg-[#F1F4F8] border border-sky-200 rounded px-2 py-1 text-sm w-28 text-[#14213D]" />
   )
 }
 
 // Bloque resaltado con la hora y el lugar donde se recoge al primer cliente.
 function BloqueRecoleccion({ a, onChange, conFin }: any) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5 bg-sky-950/70 border border-sky-700 rounded-lg px-2 py-1">
-      <span className="text-[11px] font-semibold text-sky-300 uppercase tracking-wide">📍 Recolección</span>
+    <div className="flex flex-wrap items-center gap-1.5 bg-sky-50 border border-sky-200 rounded-lg px-2 py-1">
+      <span className="text-[11px] font-semibold text-sky-700 uppercase tracking-wide">📍 Recolección</span>
       <CampoHora value={a.hora_inicio} placeholder="Hora" onChange={(v: string) => onChange(a.id, 'hora_inicio', v)} />
       <input placeholder="Hotel / lugar del 1er cliente" value={a.lugar_inicio || ''}
         onChange={e => onChange(a.id, 'lugar_inicio', e.target.value)}
-        className="bg-gray-800 border border-sky-800 rounded px-2 py-1 text-sm w-48 text-white" />
+        className="bg-[#F1F4F8] border border-sky-200 rounded px-2 py-1 text-sm w-48 text-[#14213D]" />
       {conFin && (
         <>
-          <span className="text-[11px] text-sky-300 ml-1">Termina</span>
+          <span className="text-[11px] text-sky-700 ml-1">Termina</span>
           <CampoHora value={a.hora_fin} placeholder="Si se sabe" onChange={(v: string) => onChange(a.id, 'hora_fin', v)} />
         </>
       )}
@@ -91,35 +91,35 @@ function FilaAsignacion({ a, operadores, unidades, onChange, onDelete, recos, on
   }
 
   return (
-    <div className="bg-gray-800 rounded-xl p-3 border border-gray-700 space-y-2">
+    <div className="bg-[#F1F4F8] rounded-xl p-3 border border-[#D5DCE6] space-y-2">
       <div className="flex flex-wrap gap-2 items-center">
         <span className={`text-xs font-semibold px-2 py-1 rounded-full ${TIPO_COLOR[a.tipo]}`}>{a.tipo}</span>
 
         {a.tipo === 'tour' && (
           <>
             <select value={a.destino || ''} onChange={e => onChange(a.id, 'destino', e.target.value)}
-              className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white w-36">
+              className="bg-[#E3E8EF] border border-[#C9D3E0] rounded px-2 py-1 text-sm text-[#14213D] w-36">
               <option value="">Destino</option>
               {DESTINOS_TOUR.map(d => <option key={d} value={d}>{d}</option>)}
             </select>
             <input type="number" placeholder="Pax" value={a.pax || ''} onChange={e => onChange(a.id, 'pax', parseInt(e.target.value))}
-              className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm w-16 text-white" />
+              className="bg-[#E3E8EF] border border-[#C9D3E0] rounded px-2 py-1 text-sm w-16 text-[#14213D]" />
           </>
         )}
 
         {a.tipo === 'transfer' && (
           <input placeholder="Notas" value={a.nota || ''} onChange={e => onChange(a.id, 'nota', e.target.value)}
-            className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm w-36 text-white" />
+            className="bg-[#E3E8EF] border border-[#C9D3E0] rounded px-2 py-1 text-sm w-36 text-[#14213D]" />
         )}
 
         {a.tipo === 'renta' && (
           <input placeholder="Cliente" value={a.cliente || ''} onChange={e => onChange(a.id, 'cliente', e.target.value)}
-            className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm w-36 text-white" />
+            className="bg-[#E3E8EF] border border-[#C9D3E0] rounded px-2 py-1 text-sm w-36 text-[#14213D]" />
         )}
 
         <select value={a.operador_id || ''} onChange={e => elegirOperador(e.target.value)}
-          className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white max-w-[260px]">
-          <option value="" disabled className="text-gray-500">— Operador —</option>
+          className="bg-[#E3E8EF] border border-[#C9D3E0] rounded px-2 py-1 text-sm text-[#14213D] max-w-[260px]">
+          <option value="" disabled className="text-[#8592A6]">— Operador —</option>
           {ordenados.map((o: any) => {
             const r = recosArr.find(x => x.operador_id === o.id)
             const motivo = r && r.nivel !== 'recomendado' && r.nivel !== 'ok' ? ` · ${r.autorizar || r.razones[0]}` : ''
@@ -128,19 +128,19 @@ function FilaAsignacion({ a, operadores, unidades, onChange, onDelete, recos, on
         </select>
 
         <select value={a.unidad_id || ''} onChange={e => onChange(a.id, 'unidad_id', e.target.value)}
-          className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white">
-          <option value="" disabled className="text-gray-500">— Unidad —</option>
+          className="bg-[#E3E8EF] border border-[#C9D3E0] rounded px-2 py-1 text-sm text-[#14213D]">
+          <option value="" disabled className="text-[#8592A6]">— Unidad —</option>
           {unidades.map((u: any) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
         </select>
 
         {onCopiarMensaje && (
           <button onClick={() => onCopiarMensaje(a)} title="Copiar el mensaje individual para el operador"
-            className="bg-emerald-800 hover:bg-emerald-700 text-emerald-100 px-2 py-1 rounded text-xs font-medium">
+            className="bg-emerald-800 hover:bg-emerald-700 text-white px-2 py-1 rounded text-xs font-medium">
             💬 Mensaje operador
           </button>
         )}
 
-        <button onClick={() => onDelete(a.id, a.isNew)} className="ml-auto text-gray-500 hover:text-red-400 text-xl leading-none">×</button>
+        <button onClick={() => onDelete(a.id, a.isNew)} className="ml-auto text-[#8592A6] hover:text-red-600 text-xl leading-none">×</button>
       </div>
 
       {(a.tipo === 'tour' || a.tipo === 'transfer' || a.tipo === 'renta') && (
@@ -148,12 +148,12 @@ function FilaAsignacion({ a, operadores, unidades, onChange, onDelete, recos, on
       )}
 
       {elegida && (
-        <div className={`text-[11px] ${elegida.nivel === 'evitar' || elegida.nivel === 'no_disponible' ? 'text-amber-300' : 'text-gray-400'}`}>
+        <div className={`text-[11px] ${elegida.nivel === 'evitar' || elegida.nivel === 'no_disponible' ? 'text-amber-700' : 'text-[#6B7A90]'}`}>
           {ICONO_NIVEL[elegida.nivel]} {elegida.nombre}: {elegida.razones.join(' · ')}
         </div>
       )}
       {a.autorizacion && (
-        <div className="text-[11px] text-amber-200 bg-amber-950/60 border border-amber-800 rounded px-2 py-1">
+        <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">
           ✔ Autorizado aunque no se recomendaba: {a.autorizacion}
         </div>
       )}
@@ -449,38 +449,38 @@ export default function Home() {
   const fijosOrdenados = operadores.filter(op => FIJOS.includes(op.nombre))
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white p-4">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-4">
       <div className="max-w-5xl mx-auto space-y-6">
 
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-semibold">Asignaciones</h1>
-            <p className="text-gray-400 text-sm">Turiticket Operaciones</p>
+            <p className="text-[#6B7A90] text-sm">Turiticket Operaciones</p>
           </div>
           <button onClick={generarWhatsApp}
-            className="bg-green-600 hover:bg-green-700 px-4 py-2 rounded-lg text-sm font-medium">
+            className="bg-green-600 hover:bg-green-700 px-4 py-2 rounded-lg text-sm font-medium text-white">
             📱 WhatsApp
           </button>
         </div>
 
         {mensaje && (
-          <div className={`px-4 py-2 rounded-lg text-sm border ${esError ? 'bg-red-950 border-red-800 text-red-200' : 'bg-indigo-900 border-indigo-700 text-indigo-200'}`}>
+          <div className={`px-4 py-2 rounded-lg text-sm border ${esError ? 'bg-red-50 border-red-200 text-red-800' : 'bg-[#E8EEF6] border-[#9FB3CC] text-[#1F3F66]'}`}>
             {mensaje}
           </div>
         )}
 
-        <div className="bg-gray-900 rounded-xl p-4">
-          <label className="text-sm text-gray-400 block mb-1">Fecha</label>
+        <div className="bg-white rounded-xl p-4">
+          <label className="text-sm text-[#6B7A90] block mb-1">Fecha</label>
           <input type="date" value={fecha} onChange={e => setFecha(e.target.value)}
-            className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
+            className="bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]" />
         </div>
 
         {guardadas.length > 0 && (
-          <div className="bg-gray-900 rounded-xl p-4">
+          <div className="bg-white rounded-xl p-4">
             <div className="flex items-center justify-between mb-3">
-              <h2 className="text-sm font-semibold text-gray-300">📋 Asignaciones del día</h2>
+              <h2 className="text-sm font-semibold text-[#4A5A70]">Asignaciones del día</h2>
               <button onClick={guardarEdicion} disabled={guardandoEdicion}
-                className="bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 rounded-lg text-xs font-medium disabled:opacity-50">
+                className="bg-[#1F3F66] hover:bg-[#183252] px-3 py-1.5 rounded-lg text-xs font-medium disabled:opacity-50 text-white">
                 {guardandoEdicion ? 'Guardando...' : 'Guardar cambios'}
               </button>
             </div>
@@ -494,8 +494,8 @@ export default function Home() {
           </div>
         )}
 
-        <div className="bg-gray-900 rounded-xl p-4">
-          <h2 className="text-sm font-semibold text-gray-300 mb-3">➕ Nueva asignación</h2>
+        <div className="bg-white rounded-xl p-4">
+          <h2 className="text-sm font-semibold text-[#4A5A70] mb-3">Nueva asignación</h2>
           {nuevas.length > 0 && (
             <div className="space-y-2 mb-4">
               {nuevas.map(a => (
@@ -508,14 +508,14 @@ export default function Home() {
           <div className="flex gap-2 flex-wrap mb-4">
             {tipos.map(t => (
               <button key={t} onClick={() => agregarFila(t)}
-                className="bg-gray-800 hover:bg-gray-700 border border-gray-700 px-3 py-2 rounded-lg text-sm capitalize">
+                className="bg-[#F1F4F8] hover:bg-[#E3E8EF] border border-[#D5DCE6] px-3 py-2 rounded-lg text-sm capitalize">
                 {TIPO_EMOJI[t]} + {t}
               </button>
             ))}
           </div>
           {nuevas.length > 0 && (
             <button onClick={guardar} disabled={guardando}
-              className="bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 w-full">
+              className="bg-[#1F3F66] hover:bg-[#183252] px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 w-full text-white">
               {guardando ? 'Guardando...' : `Guardar ${nuevas.length} asignación${nuevas.length > 1 ? 'es' : ''}`}
             </button>
           )}
@@ -664,26 +664,26 @@ function LineaTiempoFijos({ operadoresFijos, refreshKey }: any) {
   }
 
   return (
-    <div className="bg-gray-900 rounded-xl p-4">
+    <div className="bg-white rounded-xl p-4">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-semibold text-gray-300">📊 Línea de tiempo — Operadores fijos</h2>
-        <button onClick={irAHoy} className="text-xs text-indigo-400 hover:text-indigo-300 font-medium">
+        <h2 className="text-sm font-semibold text-[#4A5A70]">Línea de tiempo — Operadores fijos</h2>
+        <button onClick={irAHoy} className="text-xs text-[#1F3F66] hover:text-[#183252] font-medium">
           Ir a hoy
         </button>
       </div>
 
-      <div ref={containerRef} onScroll={onScroll} className="overflow-x-auto rounded-lg border border-gray-800">
+      <div ref={containerRef} onScroll={onScroll} className="overflow-x-auto rounded-lg border border-[#E3E8EF]">
         <div className="grid" style={{ gridTemplateColumns: `140px repeat(${dias.length}, ${DAY_WIDTH}px)`, minWidth: 'max-content' }}>
 
           {/* Fila de etiqueta de mes */}
-          <div className="sticky left-0 z-30 bg-gray-900" />
+          <div className="sticky left-0 z-30 bg-white" />
           {dias.map((d, i) => {
             const dt = new Date(d + 'T12:00:00')
             const mostrarMes = dt.getDate() === 1 || i === 0
             return (
-              <div key={d + '-mes'} className="relative h-5 bg-gray-900">
+              <div key={d + '-mes'} className="relative h-5 bg-white">
                 {mostrarMes && (
-                  <span className="absolute left-1 top-0 text-[11px] font-semibold text-gray-400 whitespace-nowrap z-10">
+                  <span className="absolute left-1 top-0 text-[11px] font-semibold text-[#6B7A90] whitespace-nowrap z-10">
                     {MESES_ES[dt.getMonth()]} {dt.getFullYear()}
                   </span>
                 )}
@@ -692,14 +692,14 @@ function LineaTiempoFijos({ operadoresFijos, refreshKey }: any) {
           })}
 
           {/* Fila de encabezado de días */}
-          <div className="sticky left-0 z-30 bg-gray-900 border-b border-r border-gray-800 flex items-end px-2 pb-1 text-[11px] text-gray-500 font-semibold">
+          <div className="sticky left-0 z-30 bg-white border-b border-r border-[#E3E8EF] flex items-end px-2 pb-1 text-[11px] text-[#8592A6] font-semibold">
             Operador
           </div>
           {dias.map(d => {
             const esHoy = d === hoyStr
             const dt = new Date(d + 'T12:00:00')
             return (
-              <div key={d + '-h'} className={`text-center text-[10px] py-1 border-b border-gray-800 ${esHoy ? 'bg-indigo-950 text-indigo-300 font-bold' : 'text-gray-500'}`}>
+              <div key={d + '-h'} className={`text-center text-[10px] py-1 border-b border-[#E3E8EF] ${esHoy ? 'bg-[#EEF3F9] text-[#1F3F66] font-bold' : 'text-[#8592A6]'}`}>
                 <div className="capitalize">{dt.toLocaleString('es-MX', { weekday: 'short' })}</div>
                 <div>{dt.getDate()}</div>
               </div>
@@ -711,7 +711,7 @@ function LineaTiempoFijos({ operadoresFijos, refreshKey }: any) {
             const asigOp = data.filter((a: any) => a.operador_id === op.id)
             return (
               <Fragment key={op.id}>
-                <div className="sticky left-0 z-20 bg-gray-900 flex items-center px-2 py-1 text-xs font-medium text-white border-b border-r border-gray-800">
+                <div className="sticky left-0 z-20 bg-white flex items-center px-2 py-1 text-xs font-medium text-[#14213D] border-b border-r border-[#E3E8EF]">
                   {op.nombre}
                 </div>
                 {dias.map(d => {
@@ -719,12 +719,12 @@ function LineaTiempoFijos({ operadoresFijos, refreshKey }: any) {
                   const serviciosDia = asigOp.filter((a: any) => a.fecha === d)
                   const futuro = esFuturoLejanoTL(d)
                   return (
-                    <div key={d} className={`border-b border-gray-800 px-1 py-1 flex flex-col gap-0.5 justify-center min-h-[42px] ${esHoy ? 'bg-indigo-950/40' : ''}`}>
+                    <div key={d} className={`border-b border-[#E3E8EF] px-1 py-1 flex flex-col gap-0.5 justify-center min-h-[42px] ${esHoy ? 'bg-[#EEF3F9]' : ''}`}>
                       {serviciosDia.length === 0 ? (
                         futuro ? (
                           <span className="text-gray-700 text-center text-xs">—</span>
                         ) : (
-                          <span className="border border-dashed border-gray-600 bg-gray-800/30 text-gray-500 italic rounded px-1 text-[10px] text-center truncate" title="Descanso">
+                          <span className="border border-dashed border-[#C9D3E0] bg-[#F7F9FB] text-[#8592A6] italic rounded px-1 text-[10px] text-center truncate" title="Descanso">
                             💤 Descanso
                           </span>
                         )
@@ -733,8 +733,8 @@ function LineaTiempoFijos({ operadoresFijos, refreshKey }: any) {
                           const esDescanso = s.destino?.toLowerCase().includes('descanso')
                           const esVacaciones = s.destino?.toLowerCase().includes('vacacion')
                           const bg = esDescanso
-                            ? 'border border-dashed border-gray-600 bg-gray-800/30 text-gray-500 italic'
-                            : esVacaciones ? 'bg-blue-900 text-blue-300' : TIPO_BG[s.tipo] || 'bg-gray-700 text-gray-300'
+                            ? 'border border-dashed border-[#C9D3E0] bg-[#F7F9FB] text-[#8592A6] italic'
+                            : esVacaciones ? 'bg-blue-100 text-blue-700' : TIPO_BG[s.tipo] || 'bg-[#E3E8EF] text-[#4A5A70]'
                           const texto = esDescanso ? '💤 Descanso' : esVacaciones ? '🏖️ Vacaciones' :
                             s.tipo === 'tour' ? `🗺️ ${s.destino || ''}` :
                             s.tipo === 'transfer' ? '🚐 Transfer' :

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="es" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex bg-gray-950 text-white">
+      <body className="min-h-full flex bg-[#F5F7FA] text-[#14213D]">
         <Sidebar />
         <main className="flex-1 min-h-screen overflow-auto">{children}</main>
       </body>

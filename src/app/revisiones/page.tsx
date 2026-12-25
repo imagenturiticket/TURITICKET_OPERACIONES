@@ -10,7 +10,7 @@ import { createClient } from '@/lib/supabase'
 import { ordenarOperadores } from '@/lib/operadores'
 import { FOTOS, textoNivel, alertaNivel, hoyLocal, huellaPin, urlArchivo } from '@/lib/revision'
 
-const colorAlerta = { ok: 'bg-green-900/60 text-green-300', amarillo: 'bg-yellow-900/60 text-yellow-300', rojo: 'bg-red-900/60 text-red-300' }
+const colorAlerta = { ok: 'bg-green-100 text-green-700', amarillo: 'bg-yellow-100 text-yellow-700', rojo: 'bg-red-100 text-red-700' }
 const colorNivel = (v?: string) => colorAlerta[alertaNivel(v)]
 
 function sumarDias(f: string, n: number) {
@@ -79,69 +79,69 @@ export default function Revisiones() {
       if (!tiene) alertas.push({ tipo: 'gris', texto: `${a.operadores?.nombre || '¿?'} · ${a.unidades?.nombre || '¿?'}: sin revisión de salida todavía` })
     }
   }
-  const estiloAlerta: Record<string, string> = { rojo: 'border-red-700 bg-red-950/50', amarillo: 'border-yellow-700 bg-yellow-950/40', gris: 'border-gray-700 bg-gray-900' }
+  const estiloAlerta: Record<string, string> = { rojo: 'border-red-200 bg-red-50', amarillo: 'border-yellow-200 bg-yellow-50', gris: 'border-[#D5DCE6] bg-white' }
 
   // Revisiones agrupadas por unidad
   const porUnidad: Record<string, any[]> = {}
   for (const r of revs) (porUnidad[r.unidades?.nombre || 'Sin unidad'] ||= []).push(r)
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white p-6">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-6">
       <div className="max-w-6xl mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h1 className="text-2xl font-semibold">Revisiones de unidades</h1>
-            <p className="text-gray-400 text-sm">Fotos, niveles y kilometraje que mandan los operadores desde su app</p>
+            <p className="text-[#6B7A90] text-sm">Fotos, niveles y kilometraje que mandan los operadores desde su app</p>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={() => setFecha(sumarDias(fecha, -1))} className="bg-gray-800 hover:bg-gray-700 px-3 py-2 rounded-lg">‹</button>
+            <button onClick={() => setFecha(sumarDias(fecha, -1))} className="bg-[#F1F4F8] hover:bg-[#E3E8EF] px-3 py-2 rounded-lg">‹</button>
             <input type="date" value={fecha} onChange={e => e.target.value && setFecha(e.target.value)}
-              className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-            <button onClick={() => setFecha(sumarDias(fecha, 1))} className="bg-gray-800 hover:bg-gray-700 px-3 py-2 rounded-lg">›</button>
-            <button onClick={() => setFecha(hoyLocal())} className="bg-gray-800 hover:bg-gray-700 px-3 py-2 rounded-lg text-sm">Hoy</button>
+              className="bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm" />
+            <button onClick={() => setFecha(sumarDias(fecha, 1))} className="bg-[#F1F4F8] hover:bg-[#E3E8EF] px-3 py-2 rounded-lg">›</button>
+            <button onClick={() => setFecha(hoyLocal())} className="bg-[#F1F4F8] hover:bg-[#E3E8EF] px-3 py-2 rounded-lg text-sm">Hoy</button>
           </div>
         </div>
 
-        {error && <div className="bg-red-950 border border-red-800 text-red-200 rounded-xl p-4 mb-6">{error}</div>}
-        {cargando && <p className="text-gray-400">Cargando…</p>}
+        {error && <div className="bg-red-50 border border-red-200 text-red-800 rounded-xl p-4 mb-6">{error}</div>}
+        {cargando && <p className="text-[#6B7A90]">Cargando…</p>}
 
         {!cargando && (
           <div className="mb-8">
-            <h2 className="text-lg font-semibold mb-3">🚨 Alertas del día {alertas.length ? `(${alertas.length})` : ''}</h2>
-            {!alertas.length && <p className="text-gray-500 text-sm">Sin alertas.</p>}
+            <h2 className="text-lg font-semibold mb-3">Alertas del día {alertas.length ? `(${alertas.length})` : ''}</h2>
+            {!alertas.length && <p className="text-[#8592A6] text-sm">Sin alertas.</p>}
             <div className="space-y-2">
               {alertas.map((a, i) => <div key={i} className={`border rounded-lg px-4 py-2 text-sm ${estiloAlerta[a.tipo]}`}>{a.texto}</div>)}
             </div>
           </div>
         )}
 
-        {!cargando && !revs.length && !error && <p className="text-gray-500 mb-8">Todavía no hay revisiones este día.</p>}
+        {!cargando && !revs.length && !error && <p className="text-[#8592A6] mb-8">Todavía no hay revisiones este día.</p>}
 
         {Object.entries(porUnidad).map(([unidad, lista]) => (
           <div key={unidad} className="mb-8">
-            <h2 className="text-xl font-semibold mb-3">🚐 {unidad}</h2>
+            <h2 className="text-xl font-semibold mb-3">{unidad}</h2>
             <div className="space-y-4">
               {lista.map(r => {
                 const ant = anteriores[r.id]
                 return (
-                  <div key={r.id} className="bg-gray-900 border border-gray-800 rounded-xl p-4">
+                  <div key={r.id} className="bg-white border border-[#E3E8EF] rounded-xl p-4">
                     <div className="flex flex-wrap items-center gap-2 text-sm mb-3">
-                      <span className={`px-2 py-0.5 rounded-full font-semibold ${r.momento === 'salida' ? 'bg-green-900/60 text-green-300' : 'bg-blue-900/60 text-blue-300'}`}>
+                      <span className={`px-2 py-0.5 rounded-full font-semibold ${r.momento === 'salida' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
                         {r.momento === 'salida' ? 'Salida' : 'Regreso'}
                       </span>
                       <span className="font-semibold">{r.operadores?.nombre}</span>
-                      <span className="text-gray-400">{hora(r.created_at)}</span>
-                      {r.omitida && <span className="px-2 py-0.5 rounded-full bg-gray-700">Sin revisión · {r.motivo_omision}</span>}
-                      {r.kilometraje && <span className="text-gray-300">🔢 {Number(r.kilometraje).toLocaleString('es-MX')} km</span>}
+                      <span className="text-[#6B7A90]">{hora(r.created_at)}</span>
+                      {r.omitida && <span className="px-2 py-0.5 rounded-full bg-[#E3E8EF]">Sin revisión · {r.motivo_omision}</span>}
+                      {r.kilometraje && <span className="text-[#4A5A70]">🔢 {Number(r.kilometraje).toLocaleString('es-MX')} km</span>}
                       {r.aceite && <span className={`px-2 py-0.5 rounded-full ${colorNivel(r.aceite)}`}>🛢️ Aceite: {textoNivel(r.aceite)}</span>}
                       {r.anticongelante && <span className={`px-2 py-0.5 rounded-full ${colorNivel(r.anticongelante)}`}>💧 Anticongelante: {textoNivel(r.anticongelante)}</span>}
                       {r.gasolina && <span className={`px-2 py-0.5 rounded-full ${colorNivel(r.gasolina)}`}>⛽ Gasolina: {textoNivel(r.gasolina)}</span>}
-                      {r.todo_bien === true && <span className="px-2 py-0.5 rounded-full bg-green-900/60 text-green-300">✅ Todo bien</span>}
-                      {r.todo_bien === false && <span className="px-2 py-0.5 rounded-full bg-red-900/60 text-red-300">⚠️ Reportó algo</span>}
+                      {r.todo_bien === true && <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-700">✅ Todo bien</span>}
+                      {r.todo_bien === false && <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700">⚠️ Reportó algo</span>}
                     </div>
 
                     {(r.audio || r.nota) && (
-                      <div className="mb-3 bg-gray-950 rounded-lg p-3">
+                      <div className="mb-3 bg-[#F5F7FA] rounded-lg p-3">
                         {r.audio && <audio controls src={urlArchivo(supabase, r.audio)} className="w-full max-w-md" />}
                         {r.nota && <p className="text-sm mt-1">📝 {r.nota}</p>}
                       </div>
@@ -150,14 +150,14 @@ export default function Revisiones() {
                     {!r.omitida && <FilaFotos supabase={supabase} fotos={r.fotos} onAbrir={setFoto} />}
 
                     {!r.omitida && (
-                      <button onClick={() => verAnterior(r)} className="mt-3 text-sm text-indigo-300 hover:text-indigo-200">
+                      <button onClick={() => verAnterior(r)} className="mt-3 text-sm text-[#1F3F66] hover:text-[#183252]">
                         {ant ? 'Ocultar revisión anterior' : '↔ Comparar con la revisión anterior de esta unidad'}
                       </button>
                     )}
-                    {ant === 'ninguna' && <p className="text-gray-500 text-sm mt-2">No hay revisión anterior de esta unidad.</p>}
+                    {ant === 'ninguna' && <p className="text-[#8592A6] text-sm mt-2">No hay revisión anterior de esta unidad.</p>}
                     {ant && ant !== 'ninguna' && (
-                      <div className="mt-3 border-t border-gray-800 pt-3">
-                        <p className="text-sm text-gray-400 mb-2">
+                      <div className="mt-3 border-t border-[#E3E8EF] pt-3">
+                        <p className="text-sm text-[#6B7A90] mb-2">
                           Anterior: {ant.momento === 'salida' ? 'salida' : 'regreso'} de {ant.operadores?.nombre} · {new Date(ant.created_at).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                           {ant.kilometraje ? ` · ${Number(ant.kilometraje).toLocaleString('es-MX')} km` : ''}
                         </p>
@@ -176,9 +176,9 @@ export default function Revisiones() {
 
       {foto && (
         <div className="fixed inset-0 bg-black/90 z-50 flex flex-col items-center justify-center p-4" onClick={() => setFoto(null)}>
-          <p className="text-white mb-3">{foto.titulo}</p>
+          <p className="text-[#14213D] mb-3">{foto.titulo}</p>
           <img src={foto.url} alt={foto.titulo} className="max-h-[85vh] max-w-full rounded-lg" />
-          <p className="text-gray-400 text-sm mt-3">Toca para cerrar</p>
+          <p className="text-[#6B7A90] text-sm mt-3">Toca para cerrar</p>
         </div>
       )}
     </div>
@@ -194,9 +194,9 @@ function FilaFotos({ supabase, fotos, onAbrir }: { supabase: any; fotos: any; on
           <div key={f.clave}>
             {url
               ? <img src={url} alt={f.titulo} loading="lazy" onClick={() => onAbrir({ url, titulo: f.titulo })}
-                  className="w-full aspect-[4/3] object-cover rounded-lg cursor-zoom-in bg-gray-800" />
-              : <div className="w-full aspect-[4/3] rounded-lg bg-gray-800 flex items-center justify-center text-gray-600 text-xs">Sin foto</div>}
-            <p className="text-[11px] text-gray-400 mt-1 text-center">{f.titulo.charAt(0) + f.titulo.slice(1).toLowerCase()}</p>
+                  className="w-full aspect-[4/3] object-cover rounded-lg cursor-zoom-in bg-[#F1F4F8]" />
+              : <div className="w-full aspect-[4/3] rounded-lg bg-[#F1F4F8] flex items-center justify-center text-[#9AA7B8] text-xs">Sin foto</div>}
+            <p className="text-[11px] text-[#6B7A90] mt-1 text-center">{f.titulo.charAt(0) + f.titulo.slice(1).toLowerCase()}</p>
           </div>
         )
       })}
@@ -227,36 +227,36 @@ function Accesos({ supabase, ops, onCambio }: { supabase: any; ops: any[]; onCam
   function pinAlAzar() { setPin(String(Math.floor(1000 + Math.random() * 9000))) }
 
   return (
-    <div className="mt-12 bg-gray-900 border border-gray-800 rounded-xl p-5">
-      <h2 className="text-lg font-semibold">🔑 Accesos de operadores</h2>
-      <p className="text-gray-400 text-sm mb-3">
-        Los operadores entran en <span className="text-white font-mono">{link}</span> tocando su nombre y poniendo su PIN.
+    <div className="mt-12 bg-white border border-[#E3E8EF] rounded-xl p-5">
+      <h2 className="text-lg font-semibold">Accesos de operadores</h2>
+      <p className="text-[#6B7A90] text-sm mb-3">
+        Los operadores entran en <span className="text-[#14213D] font-mono">{link}</span> tocando su nombre y poniendo su PIN.
         En Chrome de su celular: menú ⋮ → <b>Agregar a pantalla principal</b>.
       </p>
       <button onClick={async () => { try { await navigator.clipboard.writeText(link); setCopiado(true); setTimeout(() => setCopiado(false), 2000) } catch {} }}
-        className="bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg text-sm mb-4">{copiado ? '✅ Copiado' : '📋 Copiar link'}</button>
-      {aviso && <p className="text-sm bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 mb-3">{aviso}</p>}
-      <div className="divide-y divide-gray-800">
+        className="bg-[#F1F4F8] hover:bg-[#E3E8EF] px-3 py-1.5 rounded-lg text-sm mb-4">{copiado ? '✅ Copiado' : '📋 Copiar link'}</button>
+      {aviso && <p className="text-sm bg-[#F5F7FA] border border-[#D5DCE6] rounded-lg px-3 py-2 mb-3">{aviso}</p>}
+      <div className="divide-y divide-[#EEF1F5]">
         {ops.map(o => (
           <div key={o.id} className="flex flex-wrap items-center gap-3 py-2">
             <span className="w-28 font-medium">{o.nombre}</span>
-            <span className={`text-xs px-2 py-0.5 rounded-full ${o.pin_hash ? 'bg-green-900/60 text-green-300' : 'bg-gray-800 text-gray-400'}`}>
+            <span className={`text-xs px-2 py-0.5 rounded-full ${o.pin_hash ? 'bg-green-100 text-green-700' : 'bg-[#F1F4F8] text-[#6B7A90]'}`}>
               {o.pin_hash ? 'Con acceso' : 'Sin acceso'}
             </span>
             {editando === o.id ? (
               <>
                 <input value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" placeholder="4 números"
-                  className="w-28 bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-sm font-mono" />
-                <button onClick={pinAlAzar} className="text-sm text-gray-300 hover:text-white">🎲 Al azar</button>
-                <button onClick={() => guardarPin(o)} className="bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 rounded-lg text-sm">Guardar</button>
-                <button onClick={() => { setEditando(null); setPin('') }} className="text-sm text-gray-400">Cancelar</button>
+                  className="w-28 bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-1.5 text-sm font-mono" />
+                <button onClick={pinAlAzar} className="text-sm text-[#4A5A70] hover:text-[#1F3F66]">🎲 Al azar</button>
+                <button onClick={() => guardarPin(o)} className="bg-[#1F3F66] hover:bg-[#183252] px-3 py-1.5 rounded-lg text-sm text-white">Guardar</button>
+                <button onClick={() => { setEditando(null); setPin('') }} className="text-sm text-[#6B7A90]">Cancelar</button>
               </>
             ) : (
               <>
-                <button onClick={() => { setEditando(o.id); setPin(''); setAviso('') }} className="text-sm text-indigo-300 hover:text-indigo-200">
+                <button onClick={() => { setEditando(o.id); setPin(''); setAviso('') }} className="text-sm text-[#1F3F66] hover:text-[#183252]">
                   {o.pin_hash ? 'Cambiar PIN' : 'Dar acceso'}
                 </button>
-                {o.pin_hash && <button onClick={() => quitar(o)} className="text-sm text-gray-500 hover:text-red-300">Quitar acceso</button>}
+                {o.pin_hash && <button onClick={() => quitar(o)} className="text-sm text-[#8592A6] hover:text-red-700">Quitar acceso</button>}
               </>
             )}
           </div>

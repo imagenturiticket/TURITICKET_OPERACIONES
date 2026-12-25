@@ -113,26 +113,26 @@ export default function Vacaciones() {
   )
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white p-4">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-4">
       <div className="max-w-2xl mx-auto space-y-6">
 
         <div>
           <h1 className="text-2xl font-semibold">Vacaciones</h1>
-          <p className="text-gray-400 text-sm">Registro de períodos de vacaciones</p>
+          <p className="text-[#6B7A90] text-sm">Registro de períodos de vacaciones</p>
         </div>
 
         {mensaje && (
-          <div className={`px-4 py-2 rounded-lg text-sm border ${esError ? 'bg-red-950 border-red-800 text-red-200' : 'bg-indigo-900 border-indigo-700 text-indigo-200'}`}>
+          <div className={`px-4 py-2 rounded-lg text-sm border ${esError ? 'bg-red-50 border-red-200 text-red-800' : 'bg-[#E8EEF6] border-[#9FB3CC] text-[#1F3F66]'}`}>
             {mensaje}
           </div>
         )}
 
         {/* Quién está de vacaciones hoy */}
         {enVacacionesHoy.length > 0 && (
-          <div className="bg-blue-950 border border-blue-700 rounded-xl p-4">
-            <p className="text-blue-300 text-sm font-semibold mb-2">🏖️ De vacaciones hoy:</p>
+          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+            <p className="text-blue-700 text-sm font-semibold mb-2">🏖️ De vacaciones hoy:</p>
             {enVacacionesHoy.map(v => (
-              <p key={v.id} className="text-blue-200 text-sm">
+              <p key={v.id} className="text-blue-800 text-sm">
                 • {v.operadores?.nombre} — hasta el {formatFecha(v.fecha_fin)}
               </p>
             ))}
@@ -140,61 +140,61 @@ export default function Vacaciones() {
         )}
 
         {/* Formulario */}
-        <div className="bg-gray-900 rounded-xl p-4 space-y-3">
-          <h2 className="text-sm font-semibold text-gray-300">➕ Registrar vacaciones</h2>
+        <div className="bg-white rounded-xl p-4 space-y-3">
+          <h2 className="text-sm font-semibold text-[#4A5A70]">Registrar vacaciones</h2>
 
           <div>
-            <label className="text-xs text-gray-400 block mb-1">Operador</label>
+            <label className="text-xs text-[#6B7A90] block mb-1">Operador</label>
             <select value={operadorId} onChange={e => setOperadorId(e.target.value)}
-              className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white w-full">
+              className="bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D] w-full">
               {operadores.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}
             </select>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs text-gray-400 block mb-1">Fecha inicio</label>
+              <label className="text-xs text-[#6B7A90] block mb-1">Fecha inicio</label>
               <input type="date" value={fechaInicio} onChange={e => setFechaInicio(e.target.value)}
-                className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white w-full" />
+                className="bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D] w-full" />
             </div>
             <div>
-              <label className="text-xs text-gray-400 block mb-1">Fecha fin</label>
+              <label className="text-xs text-[#6B7A90] block mb-1">Fecha fin</label>
               <input type="date" value={fechaFin} min={fechaInicio || undefined} onChange={e => setFechaFin(e.target.value)}
-                className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white w-full" />
+                className="bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D] w-full" />
             </div>
           </div>
 
           <div>
-            <label className="text-xs text-gray-400 block mb-1">Nota (opcional)</label>
+            <label className="text-xs text-[#6B7A90] block mb-1">Nota (opcional)</label>
             <input placeholder="ej. Vacaciones de verano" value={nota} onChange={e => setNota(e.target.value)}
-              className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white w-full" />
+              className="bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D] w-full" />
           </div>
 
           <button onClick={agregar} disabled={guardando}
-            className="bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 w-full">
+            className="bg-[#1F3F66] hover:bg-[#183252] px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 w-full text-white">
             {guardando ? 'Guardando...' : 'Registrar vacaciones'}
           </button>
         </div>
 
         {/* Lista de vacaciones */}
         {vacaciones.length > 0 && (
-          <div className="bg-gray-900 rounded-xl p-4">
-            <h2 className="text-sm font-semibold text-gray-300 mb-3">📋 Períodos registrados</h2>
+          <div className="bg-white rounded-xl p-4">
+            <h2 className="text-sm font-semibold text-[#4A5A70] mb-3">Períodos registrados</h2>
             <div className="space-y-2">
               {vacaciones.map(v => {
                 const activo = v.fecha_inicio <= hoy && v.fecha_fin >= hoy
                 const pasado = v.fecha_fin < hoy
                 return (
-                  <div key={v.id} className={`flex items-center justify-between rounded-lg px-3 py-2 ${activo ? 'bg-blue-950 border border-blue-700' : pasado ? 'bg-gray-800 opacity-60' : 'bg-gray-800'}`}>
+                  <div key={v.id} className={`flex items-center justify-between rounded-lg px-3 py-2 ${activo ? 'bg-blue-50 border border-blue-200' : pasado ? 'bg-[#F1F4F8] opacity-60' : 'bg-[#F1F4F8]'}`}>
                     <div>
                       <span className="font-medium text-sm">{v.operadores?.nombre}</span>
-                      <span className="text-gray-400 text-sm mx-2">·</span>
-                      <span className="text-gray-300 text-sm">{formatFecha(v.fecha_inicio)} → {formatFecha(v.fecha_fin)}</span>
-                      {v.nota && <span className="text-gray-500 text-xs ml-2">({v.nota})</span>}
-                      {activo && <span className="ml-2 text-xs text-blue-400">🏖️ Activo</span>}
+                      <span className="text-[#6B7A90] text-sm mx-2">·</span>
+                      <span className="text-[#4A5A70] text-sm">{formatFecha(v.fecha_inicio)} → {formatFecha(v.fecha_fin)}</span>
+                      {v.nota && <span className="text-[#8592A6] text-xs ml-2">({v.nota})</span>}
+                      {activo && <span className="ml-2 text-xs text-blue-600">🏖️ Activo</span>}
                     </div>
                     <button onClick={() => eliminar(v)} title="Eliminar"
-                      className="text-gray-500 hover:text-red-400 text-lg ml-4">×</button>
+                      className="text-[#8592A6] hover:text-red-600 text-lg ml-4">×</button>
                   </div>
                 )
               })}

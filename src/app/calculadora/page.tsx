@@ -906,37 +906,37 @@ export default function Calculadora() {
   for (const f of filas) conteoPorFecha[f.fecha] = (conteoPorFecha[f.fecha] || 0) + 1
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white p-6">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-6">
       <div className="max-w-7xl mx-auto">
         <div className="flex items-center justify-between mb-6">
-          <div><h1 className="text-2xl font-semibold">Calculadora de pagos</h1><p className="text-gray-400 text-sm">Pago quincenal por operador</p></div>
+          <div><h1 className="text-2xl font-semibold">Calculadora de pagos</h1><p className="text-[#6B7A90] text-sm">Pago quincenal por operador</p></div>
           <div className="flex gap-2">
             {(['calc','historial','tarifas'] as const).map(t => (
-              <button key={t} onClick={() => setVistaTab(t)} className={`px-3 py-2 rounded-lg text-sm font-medium ${vistaTab===t?'bg-indigo-600 text-white':'bg-gray-800 text-gray-400 hover:text-white'}`}>
+              <button key={t} onClick={() => setVistaTab(t)} className={`px-3 py-2 rounded-lg text-sm font-medium ${vistaTab===t?'bg-[#1F3F66] text-white':'bg-[#F1F4F8] text-[#6B7A90] hover:text-[#1F3F66]'}`}>
                 {t==='calc'?'🧮 Calculadora':t==='historial'?'📋 Historial pagos':'⚙️ Tarifas'}
               </button>
             ))}
           </div>
         </div>
 
-        {mensaje && <div className={`mb-4 border px-4 py-3 rounded-lg text-sm ${mensaje.startsWith('❌') ? 'bg-red-950 border-red-800 text-red-200' : 'bg-gray-900 border-gray-700'}`}>{mensaje}</div>}
+        {mensaje && <div className={`mb-4 border px-4 py-3 rounded-lg text-sm ${mensaje.startsWith('❌') ? 'bg-red-50 border-red-200 text-red-800' : 'bg-white border-[#D5DCE6]'}`}>{mensaje}</div>}
 
         {vistaTab==='tarifas' && (
-          <div className="bg-gray-900 rounded-xl p-5">
+          <div className="bg-white rounded-xl p-5">
             <div className="flex justify-between mb-4">
-              <h2 className="text-sm font-medium text-gray-300">Tarifas de viáticos</h2>
-              <button onClick={() => setEditandoTarifas(!editandoTarifas)} className="text-sm text-indigo-400">{editandoTarifas?'Cerrar':'Editar'}</button>
+              <h2 className="text-sm font-medium text-[#4A5A70]">Tarifas de viáticos</h2>
+              <button onClick={() => setEditandoTarifas(!editandoTarifas)} className="text-sm text-[#1F3F66]">{editandoTarifas?'Cerrar':'Editar'}</button>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               {tarifas.map(t => (
-                <div key={t.id} className="bg-gray-800 rounded-lg p-3">
-                  <p className="text-xs text-gray-400 mb-1">{t.descripcion}</p>
+                <div key={t.id} className="bg-[#F1F4F8] rounded-lg p-3">
+                  <p className="text-xs text-[#6B7A90] mb-1">{t.descripcion}</p>
                   {editandoTarifas ? (
-                    <div className="flex items-center gap-1"><span className="text-gray-500 text-sm">$</span>
+                    <div className="flex items-center gap-1"><span className="text-[#8592A6] text-sm">$</span>
                       <input type="number" defaultValue={t.monto} onBlur={e => guardarTarifa(t.id, parseFloat(e.target.value))}
-                        className="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-sm text-white w-20" />
+                        className="bg-[#E3E8EF] border border-[#C9D3E0] rounded px-2 py-1 text-sm text-[#14213D] w-20" />
                     </div>
-                  ) : <p className="text-lg font-bold text-green-400">${t.monto}</p>}
+                  ) : <p className="text-lg font-bold text-green-600">${t.monto}</p>}
                 </div>
               ))}
             </div>
@@ -944,29 +944,29 @@ export default function Calculadora() {
         )}
 
         {vistaTab==='historial' && (
-          <div className="bg-gray-900 rounded-xl overflow-hidden">
-            {pagosGuardados.length===0 ? <div className="text-center text-gray-500 py-12">No hay pagos guardados</div> : (
+          <div className="bg-white rounded-xl overflow-hidden">
+            {pagosGuardados.length===0 ? <div className="text-center text-[#8592A6] py-12">No hay pagos guardados</div> : (
               <table className="w-full text-sm">
-                <thead><tr className="border-b border-gray-800">
-                  <th className="text-left px-4 py-3 text-gray-400">Operador</th>
-                  <th className="text-left px-4 py-3 text-gray-400">Periodo</th>
-                  <th className="text-right px-4 py-3 text-gray-400">Total</th>
-                  <th className="text-right px-4 py-3 text-gray-400">Pagado</th>
-                  <th className="text-right px-4 py-3 text-gray-400">Saldo</th>
-                  <th className="px-4 py-3 text-gray-400">Estado</th>
+                <thead><tr className="border-b border-[#E3E8EF]">
+                  <th className="text-left px-4 py-3 text-[#6B7A90]">Operador</th>
+                  <th className="text-left px-4 py-3 text-[#6B7A90]">Periodo</th>
+                  <th className="text-right px-4 py-3 text-[#6B7A90]">Total</th>
+                  <th className="text-right px-4 py-3 text-[#6B7A90]">Pagado</th>
+                  <th className="text-right px-4 py-3 text-[#6B7A90]">Saldo</th>
+                  <th className="px-4 py-3 text-[#6B7A90]">Estado</th>
                   <th className="px-4 py-3"></th>
                 </tr></thead>
                 <tbody>
                   {pagosGuardados.map((p,i) => (
                     <tr key={p.id} onClick={() => abrirPago(p)} title="Abrir este pago en la calculadora"
-                      className={`border-b border-gray-800 cursor-pointer hover:bg-indigo-950/50 ${i%2===0?'':'bg-gray-950'}`}>
+                      className={`border-b border-[#E3E8EF] cursor-pointer hover:bg-[#EEF3F9] ${i%2===0?'':'bg-[#F5F7FA]'}`}>
                       <td className="px-4 py-3 font-medium">{p.operadores?.nombre}</td>
-                      <td className="px-4 py-3 text-gray-400 text-xs">{p.fecha_inicio} — {p.fecha_fin}</td>
+                      <td className="px-4 py-3 text-[#6B7A90] text-xs">{p.fecha_inicio} — {p.fecha_fin}</td>
                       <td className="px-4 py-3 text-right font-bold">${p.total_a_pagar?.toLocaleString()}</td>
-                      <td className="px-4 py-3 text-right text-green-400">${p.total_pagado?.toLocaleString()}</td>
-                      <td className={`px-4 py-3 text-right font-medium ${p.saldo_pendiente>0?'text-red-400':'text-green-400'}`}>${p.saldo_pendiente?.toLocaleString()}</td>
-                      <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full ${p.estado==='pagado'?'bg-green-900 text-green-200':p.estado==='parcial'?'bg-yellow-900 text-yellow-200':'bg-red-900 text-red-200'}`}>{p.estado}</span></td>
-                      <td className="px-4 py-3 text-right text-indigo-300 text-xs whitespace-nowrap">Abrir ›</td>
+                      <td className="px-4 py-3 text-right text-green-600">${p.total_pagado?.toLocaleString()}</td>
+                      <td className={`px-4 py-3 text-right font-medium ${p.saldo_pendiente>0?'text-red-600':'text-green-600'}`}>${p.saldo_pendiente?.toLocaleString()}</td>
+                      <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full ${p.estado==='pagado'?'bg-green-100 text-green-800':p.estado==='parcial'?'bg-yellow-100 text-yellow-800':'bg-red-100 text-red-800'}`}>{p.estado}</span></td>
+                      <td className="px-4 py-3 text-right text-[#1F3F66] text-xs whitespace-nowrap">Abrir ›</td>
                     </tr>
                   ))}
                 </tbody>
@@ -978,8 +978,8 @@ export default function Calculadora() {
         {vistaTab==='calc' && (
           <>
             {borrador && (
-              <div className="bg-amber-950/60 border border-amber-700 rounded-xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="text-sm text-amber-100">
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-sm text-amber-800">
                   📝 Quedó una captura sin guardar
                   {borrador.operadorId ? ` de ${operadores.find(o => o.id === borrador.operadorId)?.nombre || 'un operador'}` : ''}
                   {borrador.fechaInicio ? ` (${borrador.fechaInicio} al ${borrador.fechaFin})` : ''}
@@ -987,62 +987,62 @@ export default function Calculadora() {
                 </div>
                 <div className="flex gap-2">
                   <button onClick={() => { aplicarCaptura(borrador); setBorrador(null) }}
-                    className="bg-amber-600 hover:bg-amber-500 px-3 py-1.5 rounded-lg text-sm font-medium">Recuperar</button>
+                    className="bg-amber-600 hover:bg-amber-500 px-3 py-1.5 rounded-lg text-sm font-medium text-white">Recuperar</button>
                   <button onClick={() => { borrarBorrador(); setBorrador(null) }}
-                    className="bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg text-sm text-gray-300">Descartar</button>
+                    className="bg-[#F1F4F8] hover:bg-[#E3E8EF] px-3 py-1.5 rounded-lg text-sm text-[#4A5A70]">Descartar</button>
                 </div>
               </div>
             )}
             {pagoEditandoId && (
-              <div className="bg-indigo-950/60 border border-indigo-700 rounded-xl px-4 py-3 mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="text-sm text-indigo-100">✏️ Pago guardado abierto: <span className="font-semibold">{pagoEditandoTxt}</span>. Al guardar se actualiza este mismo pago.</div>
-                <button onClick={nuevoCalculo} className="bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg text-sm text-gray-200">+ Nuevo cálculo</button>
+              <div className="bg-[#EEF3F9] border border-[#9FB3CC] rounded-xl px-4 py-3 mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-sm text-[#14213D]">✏️ Pago guardado abierto: <span className="font-semibold">{pagoEditandoTxt}</span>. Al guardar se actualiza este mismo pago.</div>
+                <button onClick={nuevoCalculo} className="bg-[#F1F4F8] hover:bg-[#E3E8EF] px-3 py-1.5 rounded-lg text-sm text-[#1E2B45]">+ Nuevo cálculo</button>
               </div>
             )}
-            <div className="bg-gray-900 rounded-xl p-5 mb-4">
+            <div className="bg-white rounded-xl p-5 mb-4">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
                 <div>
-                  <label className="text-xs text-gray-400 block mb-1">Operador</label>
-                  <select value={operadorId} onChange={e => cambiarOperador(e.target.value)} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white">
+                  <label className="text-xs text-[#6B7A90] block mb-1">Operador</label>
+                  <select value={operadorId} onChange={e => cambiarOperador(e.target.value)} className="w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]">
                     <option value="">Seleccionar...</option>
                     {operadores.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs text-gray-400 block mb-1">Fecha inicio</label>
-                  <input type="date" value={fechaInicio} onChange={e => setFechaInicio(e.target.value)} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
+                  <label className="text-xs text-[#6B7A90] block mb-1">Fecha inicio</label>
+                  <input type="date" value={fechaInicio} onChange={e => setFechaInicio(e.target.value)} className="w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]" />
                 </div>
                 <div>
-                  <label className="text-xs text-gray-400 block mb-1">Fecha fin</label>
-                  <input type="date" value={fechaFin} onChange={e => setFechaFin(e.target.value)} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
+                  <label className="text-xs text-[#6B7A90] block mb-1">Fecha fin</label>
+                  <input type="date" value={fechaFin} onChange={e => setFechaFin(e.target.value)} className="w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]" />
                 </div>
                 <div>
-                  <label className="text-xs text-gray-400 block mb-1">Días del periodo</label>
-                  <input type="number" value={diasPeriodo} onChange={e => setDiasPeriodo(parseInt(e.target.value)||15)} className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
+                  <label className="text-xs text-[#6B7A90] block mb-1">Días del periodo</label>
+                  <input type="number" value={diasPeriodo} onChange={e => setDiasPeriodo(parseInt(e.target.value)||15)} className="w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]" />
                 </div>
               </div>
               <div className="flex gap-2 flex-wrap">
-                <button onClick={importarHistorial} disabled={loading} className="bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">{loading?'Importando...':'📥 Importar desde historial'}</button>
-                <button onClick={agregarManual} className="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-sm font-medium">+ Agregar manual</button>
-                <button onClick={() => setFilas([])} className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg text-sm text-gray-400">🗑 Limpiar</button>
+                <button onClick={importarHistorial} disabled={loading} className="bg-[#1F3F66] hover:bg-[#183252] px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 text-white">{loading?'Importando...':'📥 Importar desde historial'}</button>
+                <button onClick={agregarManual} className="bg-[#E3E8EF] hover:bg-[#D5DCE6] px-4 py-2 rounded-lg text-sm font-medium">+ Agregar manual</button>
+                <button onClick={() => setFilas([])} className="bg-[#F1F4F8] hover:bg-[#E3E8EF] px-4 py-2 rounded-lg text-sm text-[#6B7A90]">🗑 Limpiar</button>
               </div>
             </div>
 
-            <div className="bg-gray-900 rounded-xl p-4 mb-4 flex gap-6 items-center">
+            <div className="bg-white rounded-xl p-4 mb-4 flex gap-6 items-center">
               <div>
-                <label className="text-xs text-gray-400 block mb-1">Sueldo base diario</label>
-                <div className="flex items-center gap-2"><span className="text-gray-500">$</span>
-                  <input type="number" value={sueldoBase} onChange={e => setSueldoBase(parseFloat(e.target.value)||0)} className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white w-24" />
+                <label className="text-xs text-[#6B7A90] block mb-1">Sueldo base diario</label>
+                <div className="flex items-center gap-2"><span className="text-[#8592A6]">$</span>
+                  <input type="number" value={sueldoBase} onChange={e => setSueldoBase(parseFloat(e.target.value)||0)} className="bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D] w-24" />
                 </div>
               </div>
-              <div className="text-sm text-gray-400">
-                <span className="text-white font-medium">{diasPeriodo} días</span> × <span className="text-white font-medium">${sueldoBase}</span> = <span className="text-green-400 font-bold text-base">${sueldoTotal.toLocaleString()}</span>
+              <div className="text-sm text-[#6B7A90]">
+                <span className="text-[#14213D] font-medium">{diasPeriodo} días</span> × <span className="text-[#14213D] font-medium">${sueldoBase}</span> = <span className="text-green-600 font-bold text-base">${sueldoTotal.toLocaleString()}</span>
               </div>
             </div>
 
             {filas.length > 0 && (
-              <div className="bg-gray-900 rounded-xl overflow-hidden mb-4">
-                <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 pt-3 pb-2 text-[11px] text-gray-500">
+              <div className="bg-white rounded-xl overflow-hidden mb-4">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 pt-3 pb-2 text-[11px] text-[#8592A6]">
                   {['tour','local','oficina','renta','puebla','duerme','descpue','permiso','permisonp'].map(k => (
                     <span key={k} className="flex items-center gap-1.5">
                       <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: COLORES_SERVICIO[k].hex }} />
@@ -1053,17 +1053,17 @@ export default function Calculadora() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="border-b border-gray-800 text-gray-400">
+                      <tr className="border-b border-[#E3E8EF] text-[#6B7A90]">
                         <th className="px-3 py-3 text-left">Fecha</th>
                         <th className="px-3 py-3 text-left">Unidad</th>
                         <th className="px-3 py-3 text-left">Destino</th>
                         <th className="px-3 py-3 text-left">Tipo</th>
                         <th className="px-3 py-3 text-center">Viáticos</th>
                         <th className="px-3 py-3 text-center">✓ Bono</th>
-                        <th className="px-3 py-3 text-center text-yellow-400">🎉 Festivo</th>
+                        <th className="px-3 py-3 text-center text-yellow-600">🎉 Festivo</th>
                         <th className="px-3 py-3 text-center">Extra</th>
                         <th className="px-3 py-3 text-center">Desc.</th>
-                        <th className="px-3 py-3 text-center font-bold text-white">Total</th>
+                        <th className="px-3 py-3 text-center font-bold text-[#14213D]">Total</th>
                         <th className="px-3 py-3"></th>
                       </tr>
                     </thead>
@@ -1074,80 +1074,80 @@ export default function Calculadora() {
                         const color = colorDe(f)
                         const esDoble = conteoPorFecha[f.fecha] > 1
                         return (
-                          <tr key={i} className={`border-b border-gray-800 ${
-                            f.tipo_servicio==='descanso'?'bg-gray-800 opacity-60':
-                            f.tipo_servicio==='vacaciones'?'bg-blue-950 opacity-70':
-                            PERMISOS.includes(f.tipo_servicio)?'bg-teal-950':
-                            f.tipo_servicio==='permiso'?'bg-pink-950':
-                            f.tipo_servicio==='falta'?'bg-red-950':
-                            esDoble?'bg-indigo-950/40':
-                            i%2===0?'':'bg-gray-950'
+                          <tr key={i} className={`border-b border-[#E3E8EF] ${
+                            f.tipo_servicio==='descanso'?'bg-[#F1F4F8] opacity-60':
+                            f.tipo_servicio==='vacaciones'?'bg-blue-50 opacity-70':
+                            PERMISOS.includes(f.tipo_servicio)?'bg-teal-50':
+                            f.tipo_servicio==='permiso'?'bg-pink-50':
+                            f.tipo_servicio==='falta'?'bg-red-50':
+                            esDoble?'bg-[#EEF3F9]':
+                            i%2===0?'':'bg-[#F5F7FA]'
                           }`}>
-                            <td className="px-3 py-2 text-gray-300 text-xs">
+                            <td className="px-3 py-2 text-[#4A5A70] text-xs">
                               {formatFechaES(f.fecha)}
-                              {esDoble && <span className="ml-1 text-[10px] text-indigo-400" title="Este día tiene más de una actividad">●●</span>}
+                              {esDoble && <span className="ml-1 text-[10px] text-[#1F3F66]" title="Este día tiene más de una actividad">●●</span>}
                             </td>
-                            <td className="px-3 py-2 text-gray-400">{f.unidad_nombre||'—'}</td>
-                            <td className="px-3 py-2 text-gray-400 max-w-20 truncate">{f.destino||'—'}</td>
+                            <td className="px-3 py-2 text-[#6B7A90]">{f.unidad_nombre||'—'}</td>
+                            <td className="px-3 py-2 text-[#6B7A90] max-w-20 truncate">{f.destino||'—'}</td>
                             <td className="px-3 py-2">
                               <div className="flex items-center gap-1.5">
                                 <span className="inline-block w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: color ? color.hex : 'transparent' }} />
-                                <select value={f.tipo_servicio} onChange={e => actualizarFila(i,'tipo_servicio',e.target.value)} className="bg-gray-800 border border-gray-700 rounded px-1 py-1 text-xs text-white w-32">
+                                <select value={f.tipo_servicio} onChange={e => actualizarFila(i,'tipo_servicio',e.target.value)} className="bg-[#F1F4F8] border border-[#D5DCE6] rounded px-1 py-1 text-xs text-[#14213D] w-32">
                                   {TIPOS_SERVICIO.map(t => <option key={t} value={t}>{LABEL_TIPO[t]}</option>)}
                                 </select>
                               </div>
                             </td>
                             <td className="px-3 py-2 text-center">
-                              {!esInactivo ? <input type="number" value={f.pago_base||0} onChange={e => actualizarFila(i,'pago_base',parseFloat(e.target.value)||0)} className="bg-gray-800 border border-gray-700 rounded px-1 py-1 text-xs text-white w-16 text-center" /> : <span className="text-gray-600">—</span>}
+                              {!esInactivo ? <input type="number" value={f.pago_base||0} onChange={e => actualizarFila(i,'pago_base',parseFloat(e.target.value)||0)} className="bg-[#F1F4F8] border border-[#D5DCE6] rounded px-1 py-1 text-xs text-[#14213D] w-16 text-center" /> : <span className="text-[#9AA7B8]">—</span>}
                             </td>
                             <td className="px-3 py-2 text-center">
-                              {derecho ? <button onClick={() => actualizarFila(i,'bono',!f.bono)} className={`text-lg font-bold ${f.bono?'text-green-400':'text-red-400'}`}>{f.bono?'✓':'✗'}</button> : <span className="text-gray-600">—</span>}
+                              {derecho ? <button onClick={() => actualizarFila(i,'bono',!f.bono)} className={`text-lg font-bold ${f.bono?'text-green-600':'text-red-600'}`}>{f.bono?'✓':'✗'}</button> : <span className="text-[#9AA7B8]">—</span>}
                             </td>
                             <td className="px-3 py-2 text-center">
-                              <input type="number" value={f.festivo||0} onChange={e => actualizarFila(i,'festivo',parseFloat(e.target.value)||0)} className="bg-gray-800 border border-gray-700 rounded px-1 py-1 text-xs text-yellow-300 w-16 text-center" />
+                              <input type="number" value={f.festivo||0} onChange={e => actualizarFila(i,'festivo',parseFloat(e.target.value)||0)} className="bg-[#F1F4F8] border border-[#D5DCE6] rounded px-1 py-1 text-xs text-yellow-700 w-16 text-center" />
                             </td>
                             <td className="px-3 py-2 text-center">
                               {!esInactivo ? (
                                 <div className="flex flex-col items-center gap-1">
-                                  <input type="number" value={f.extra||0} onChange={e => actualizarFila(i,'extra',parseFloat(e.target.value)||0)} className="bg-gray-800 border border-gray-700 rounded px-1 py-1 text-xs text-white w-14 text-center" />
+                                  <input type="number" value={f.extra||0} onChange={e => actualizarFila(i,'extra',parseFloat(e.target.value)||0)} className="bg-[#F1F4F8] border border-[#D5DCE6] rounded px-1 py-1 text-xs text-[#14213D] w-14 text-center" />
                                   {(f.extra||0) !== 0 && (
                                     <input type="text" placeholder="¿De qué?" value={f.concepto_extra||''} onChange={e => actualizarFila(i,'concepto_extra',e.target.value)}
                                       title="Concepto del extra (ej. lavado de camioneta, taxi, reposición de gasto)"
-                                      className="bg-gray-800 border border-emerald-800 rounded px-1 py-0.5 text-[11px] text-emerald-200 w-28" />
+                                      className="bg-[#F1F4F8] border border-emerald-200 rounded px-1 py-0.5 text-[11px] text-emerald-800 w-28" />
                                   )}
                                 </div>
-                              ) : <span className="text-gray-600">—</span>}
+                              ) : <span className="text-[#9AA7B8]">—</span>}
                             </td>
                             <td className="px-3 py-2 text-center">
-                              <input type="number" value={f.descuento||0} onChange={e => actualizarFila(i,'descuento',parseFloat(e.target.value)||0)} className="bg-gray-800 border border-gray-700 rounded px-1 py-1 text-xs text-white w-14 text-center" />
+                              <input type="number" value={f.descuento||0} onChange={e => actualizarFila(i,'descuento',parseFloat(e.target.value)||0)} className="bg-[#F1F4F8] border border-[#D5DCE6] rounded px-1 py-1 text-xs text-[#14213D] w-14 text-center" />
                             </td>
-                            <td className="px-3 py-2 text-center font-bold text-green-400">{esInactivo && !f.festivo?'—':(totalFila(f) < 0 ? <span className="text-pink-400">-${-totalFila(f)}</span> : `$${totalFila(f)}`)}</td>
-                            <td className="px-3 py-2"><button onClick={() => eliminarFila(i)} className="text-gray-500 hover:text-red-400">×</button></td>
+                            <td className="px-3 py-2 text-center font-bold text-green-600">{esInactivo && !f.festivo?'—':(totalFila(f) < 0 ? <span className="text-pink-600">-${-totalFila(f)}</span> : `$${totalFila(f)}`)}</td>
+                            <td className="px-3 py-2"><button onClick={() => eliminarFila(i)} className="text-[#8592A6] hover:text-red-600">×</button></td>
                           </tr>
                         )
                       })}
                     </tbody>
                   </table>
                 </div>
-                <p className="px-4 py-2 text-[11px] text-gray-600 border-t border-gray-800">
+                <p className="px-4 py-2 text-[11px] text-[#9AA7B8] border-t border-[#E3E8EF]">
                   Los días marcados con ●● tienen más de una actividad. En el PDF se juntan en un solo renglón y se suman.
                 </p>
               </div>
             )}
 
             {filas.length > 0 && (
-              <div className="bg-gray-900 rounded-xl p-5 mb-4">
+              <div className="bg-white rounded-xl p-5 mb-4">
                 <div className="flex items-center justify-between mb-3">
                   <div>
-                    <h3 className="text-sm font-medium text-gray-300">Extras</h3>
-                    <p className="text-[11px] text-gray-500">Apoyos, compensaciones, horas extra... se suman al total</p>
+                    <h3 className="text-sm font-medium text-[#4A5A70]">Extras</h3>
+                    <p className="text-[11px] text-[#8592A6]">Apoyos, compensaciones, horas extra... se suman al total</p>
                   </div>
-                  <button onClick={agregarExtraEsp} className="bg-gray-700 hover:bg-gray-600 px-3 py-1.5 rounded-lg text-xs font-medium">
+                  <button onClick={agregarExtraEsp} className="bg-[#E3E8EF] hover:bg-[#D5DCE6] px-3 py-1.5 rounded-lg text-xs font-medium">
                     + Agregar extra
                   </button>
                 </div>
                 {extrasEsp.length === 0 ? (
-                  <p className="text-xs text-gray-600">Sin extras en este periodo.</p>
+                  <p className="text-xs text-[#9AA7B8]">Sin extras en este periodo.</p>
                 ) : (
                   <div className="space-y-2">
                     {extrasEsp.map(d => (
@@ -1157,19 +1157,19 @@ export default function Calculadora() {
                           placeholder="Concepto (ej. horas extra, apoyo, compensación)"
                           value={d.concepto}
                           onChange={e => actualizarExtraEsp(d.id, 'concepto', e.target.value)}
-                          className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white"
+                          className="flex-1 bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]"
                         />
-                        <span className="text-gray-500">$</span>
+                        <span className="text-[#8592A6]">$</span>
                         <input
                           type="number"
                           value={d.monto}
                           onChange={e => actualizarExtraEsp(d.id, 'monto', parseFloat(e.target.value)||0)}
-                          className="w-28 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-green-300 text-right"
+                          className="w-28 bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-green-700 text-right"
                         />
-                        <button onClick={() => eliminarExtraEsp(d.id)} className="text-gray-500 hover:text-red-400 px-1 text-lg">×</button>
+                        <button onClick={() => eliminarExtraEsp(d.id)} className="text-[#8592A6] hover:text-red-600 px-1 text-lg">×</button>
                       </div>
                     ))}
-                    <div className="flex justify-between text-sm pt-2 border-t border-gray-700 text-green-400">
+                    <div className="flex justify-between text-sm pt-2 border-t border-[#D5DCE6] text-green-600">
                       <span>Total extras</span>
                       <span className="font-bold">${totalExtrasEsp.toLocaleString()}</span>
                     </div>
@@ -1179,18 +1179,18 @@ export default function Calculadora() {
             )}
 
             {filas.length > 0 && (
-              <div className="bg-gray-900 rounded-xl p-5 mb-4">
+              <div className="bg-white rounded-xl p-5 mb-4">
                 <div className="flex items-center justify-between mb-3">
                   <div>
-                    <h3 className="text-sm font-medium text-gray-300">Descuentos especiales</h3>
-                    <p className="text-[11px] text-gray-500">Préstamos, uniformes, daños... se restan del total</p>
+                    <h3 className="text-sm font-medium text-[#4A5A70]">Descuentos especiales</h3>
+                    <p className="text-[11px] text-[#8592A6]">Préstamos, uniformes, daños... se restan del total</p>
                   </div>
-                  <button onClick={agregarDescuentoEsp} className="bg-gray-700 hover:bg-gray-600 px-3 py-1.5 rounded-lg text-xs font-medium">
+                  <button onClick={agregarDescuentoEsp} className="bg-[#E3E8EF] hover:bg-[#D5DCE6] px-3 py-1.5 rounded-lg text-xs font-medium">
                     + Agregar descuento
                   </button>
                 </div>
                 {descuentosEsp.length === 0 ? (
-                  <p className="text-xs text-gray-600">Sin descuentos especiales en este periodo.</p>
+                  <p className="text-xs text-[#9AA7B8]">Sin descuentos especiales en este periodo.</p>
                 ) : (
                   <div className="space-y-2">
                     {descuentosEsp.map(d => (
@@ -1200,19 +1200,19 @@ export default function Calculadora() {
                           placeholder="Concepto (ej. préstamo, uniforme, daño a unidad)"
                           value={d.concepto}
                           onChange={e => actualizarDescuentoEsp(d.id, 'concepto', e.target.value)}
-                          className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white"
+                          className="flex-1 bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]"
                         />
-                        <span className="text-gray-500">$</span>
+                        <span className="text-[#8592A6]">$</span>
                         <input
                           type="number"
                           value={d.monto}
                           onChange={e => actualizarDescuentoEsp(d.id, 'monto', parseFloat(e.target.value)||0)}
-                          className="w-28 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-red-300 text-right"
+                          className="w-28 bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-red-700 text-right"
                         />
-                        <button onClick={() => eliminarDescuentoEsp(d.id)} className="text-gray-500 hover:text-red-400 px-1 text-lg">×</button>
+                        <button onClick={() => eliminarDescuentoEsp(d.id)} className="text-[#8592A6] hover:text-red-600 px-1 text-lg">×</button>
                       </div>
                     ))}
-                    <div className="flex justify-between text-sm pt-2 border-t border-gray-700 text-red-400">
+                    <div className="flex justify-between text-sm pt-2 border-t border-[#D5DCE6] text-red-600">
                       <span>Total descuentos especiales</span>
                       <span className="font-bold">-${totalDescEsp.toLocaleString()}</span>
                     </div>
@@ -1223,55 +1223,55 @@ export default function Calculadora() {
 
             {filas.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                <div className="bg-gray-900 rounded-xl p-5">
-                  <h3 className="text-sm font-medium text-gray-300 mb-3">Resumen</h3>
+                <div className="bg-white rounded-xl p-5">
+                  <h3 className="text-sm font-medium text-[#4A5A70] mb-3">Resumen</h3>
                   <div className="space-y-2 text-sm">
-                    <div className="flex justify-between"><span className="text-gray-400">Transferencia ({diasPeriodo}d)</span><span className="font-medium">${sueldoTotal.toLocaleString()}</span></div>
-                    <div className="flex justify-between"><span className="text-gray-400">Viáticos</span><span>${subtotalServicios.toLocaleString()}</span></div>
-                    <div className="flex justify-between"><span className="text-gray-400">Bonos</span><span>${totalBonos.toLocaleString()}</span></div>
-                    {totalFestivos>0&&<div className="flex justify-between text-yellow-400"><span>Días festivos</span><span>${totalFestivos.toLocaleString()}</span></div>}
-                    {totalExtras>0&&<div className="flex justify-between"><span className="text-gray-400">Extras</span><span>${totalExtras.toLocaleString()}</span></div>}
-                    {totalDescuentos>0&&<div className="flex justify-between text-red-400"><span>Descuentos por día</span><span>-${totalDescuentos.toLocaleString()}</span></div>}
+                    <div className="flex justify-between"><span className="text-[#6B7A90]">Transferencia ({diasPeriodo}d)</span><span className="font-medium">${sueldoTotal.toLocaleString()}</span></div>
+                    <div className="flex justify-between"><span className="text-[#6B7A90]">Viáticos</span><span>${subtotalServicios.toLocaleString()}</span></div>
+                    <div className="flex justify-between"><span className="text-[#6B7A90]">Bonos</span><span>${totalBonos.toLocaleString()}</span></div>
+                    {totalFestivos>0&&<div className="flex justify-between text-yellow-600"><span>Días festivos</span><span>${totalFestivos.toLocaleString()}</span></div>}
+                    {totalExtras>0&&<div className="flex justify-between"><span className="text-[#6B7A90]">Extras</span><span>${totalExtras.toLocaleString()}</span></div>}
+                    {totalDescuentos>0&&<div className="flex justify-between text-red-600"><span>Descuentos por día</span><span>-${totalDescuentos.toLocaleString()}</span></div>}
                     {extrasEspValidos.map(d => (
-                      <div key={d.id} className="flex justify-between text-green-400">
+                      <div key={d.id} className="flex justify-between text-green-600">
                         <span className="truncate pr-2">Extra — {d.concepto || 'sin concepto'}</span>
                         <span className="shrink-0">${(parseFloat(d.monto)||0).toLocaleString()}</span>
                       </div>
                     ))}
                     {descEspValidos.map(d => (
-                      <div key={d.id} className="flex justify-between text-red-400">
+                      <div key={d.id} className="flex justify-between text-red-600">
                         <span className="truncate pr-2">Desc. especial — {d.concepto || 'sin concepto'}</span>
                         <span className="shrink-0">-${(parseFloat(d.monto)||0).toLocaleString()}</span>
                       </div>
                     ))}
-                    <div className="flex justify-between font-bold text-green-400 text-base border-t border-gray-700 pt-2 mt-2"><span>TOTAL A PAGAR</span><span>${totalPagar.toLocaleString()}</span></div>
+                    <div className="flex justify-between font-bold text-green-600 text-base border-t border-[#D5DCE6] pt-2 mt-2"><span>TOTAL A PAGAR</span><span>${totalPagar.toLocaleString()}</span></div>
                   </div>
                 </div>
-                <div className="bg-gray-900 rounded-xl p-5">
-                  <h3 className="text-sm font-medium text-gray-300 mb-3">Registro de pago</h3>
+                <div className="bg-white rounded-xl p-5">
+                  <h3 className="text-sm font-medium text-[#4A5A70] mb-3">Registro de pago</h3>
                   <div className="space-y-3">
-                    <div><label className="text-xs text-gray-400 block mb-1">Transferencia</label>
-                      <div className="flex items-center gap-2"><span className="text-gray-500">$</span><input type="number" value={pagoTransferencia} onChange={e => setPagoTransferencia(parseFloat(e.target.value)||0)} className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white w-32" /></div>
+                    <div><label className="text-xs text-[#6B7A90] block mb-1">Transferencia</label>
+                      <div className="flex items-center gap-2"><span className="text-[#8592A6]">$</span><input type="number" value={pagoTransferencia} onChange={e => setPagoTransferencia(parseFloat(e.target.value)||0)} className="bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D] w-32" /></div>
                     </div>
-                    <div><label className="text-xs text-gray-400 block mb-1">Efectivo</label>
-                      <div className="flex items-center gap-2"><span className="text-gray-500">$</span><input type="number" value={pagoEfectivo} onChange={e => setPagoEfectivo(parseFloat(e.target.value)||0)} className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white w-32" /></div>
+                    <div><label className="text-xs text-[#6B7A90] block mb-1">Efectivo</label>
+                      <div className="flex items-center gap-2"><span className="text-[#8592A6]">$</span><input type="number" value={pagoEfectivo} onChange={e => setPagoEfectivo(parseFloat(e.target.value)||0)} className="bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D] w-32" /></div>
                     </div>
-                    <div className="flex justify-between text-sm pt-2 border-t border-gray-700">
-                      <span className="text-gray-400">Total pagado</span><span className="font-medium text-green-400">${totalPagado.toLocaleString()}</span>
+                    <div className="flex justify-between text-sm pt-2 border-t border-[#D5DCE6]">
+                      <span className="text-[#6B7A90]">Total pagado</span><span className="font-medium text-green-600">${totalPagado.toLocaleString()}</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-400">Saldo pendiente</span>
-                      <span className={`font-bold ${saldoPendiente>0?'text-red-400':'text-green-400'}`}>${saldoPendiente.toLocaleString()}</span>
+                      <span className="text-[#6B7A90]">Saldo pendiente</span>
+                      <span className={`font-bold ${saldoPendiente>0?'text-red-600':'text-green-600'}`}>${saldoPendiente.toLocaleString()}</span>
                     </div>
-                    <div><label className="text-xs text-gray-400 block mb-1">Estado</label>
-                      <select value={estado} onChange={e => setEstado(e.target.value)} className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white w-full">
+                    <div><label className="text-xs text-[#6B7A90] block mb-1">Estado</label>
+                      <select value={estado} onChange={e => setEstado(e.target.value)} className="bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D] w-full">
                         <option value="pendiente">Pendiente</option>
                         <option value="parcial">Pagado parcial</option>
                         <option value="pagado">Pagado completo</option>
                       </select>
                     </div>
-                    <div><label className="text-xs text-gray-400 block mb-1">Notas</label>
-                      <input type="text" value={notaPago} onChange={e => setNotaPago(e.target.value)} placeholder="Observaciones..." className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
+                    <div><label className="text-xs text-[#6B7A90] block mb-1">Notas</label>
+                      <input type="text" value={notaPago} onChange={e => setNotaPago(e.target.value)} placeholder="Observaciones..." className="w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]" />
                     </div>
                   </div>
                 </div>
@@ -1280,8 +1280,8 @@ export default function Calculadora() {
 
             {filas.length > 0 && (
               <div className="flex gap-3 flex-wrap">
-                <button onClick={guardarPago} disabled={guardando} className="bg-indigo-600 hover:bg-indigo-700 px-5 py-2 rounded-lg text-sm font-medium disabled:opacity-50">{guardando?'Guardando...':'💾 Guardar pago'}</button>
-                <button onClick={generarPDF} className="bg-green-700 hover:bg-green-600 px-5 py-2 rounded-lg text-sm font-medium">📄 Generar PDF</button>
+                <button onClick={guardarPago} disabled={guardando} className="bg-[#1F3F66] hover:bg-[#183252] px-5 py-2 rounded-lg text-sm font-medium disabled:opacity-50 text-white">{guardando?'Guardando...':'💾 Guardar pago'}</button>
+                <button onClick={generarPDF} className="bg-green-700 hover:bg-green-600 px-5 py-2 rounded-lg text-sm font-medium text-white">📄 Generar PDF</button>
               </div>
             )}
           </>

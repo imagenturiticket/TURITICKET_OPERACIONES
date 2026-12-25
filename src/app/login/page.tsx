@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
+import Icono from '@/components/Icono'
 
 export default function Login() {
   const [usuario, setUsuario] = useState('')
@@ -30,44 +31,45 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
-      <div className="bg-gray-900 rounded-2xl p-8 w-full max-w-sm">
+    <div className="min-h-screen bg-[#F5F7FA] flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl p-8 w-full max-w-sm">
         <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-white">Turiticket</h1>
-          <p className="text-gray-400 text-sm mt-1">Operaciones</p>
+          <span className="w-12 h-12 rounded-xl bg-[#1F3F66] text-white inline-flex items-center justify-center"><Icono n="camioneta" className="w-6 h-6" /></span>
+          <h1 className="text-2xl font-bold text-[#1F3F66] mt-3 tracking-tight">Turiticket</h1>
+          <p className="text-[#6B7A90] text-sm mt-0.5">Operaciones</p>
         </div>
 
         <div className="space-y-4">
           <div>
-            <label className="text-gray-400 text-sm block mb-1">Usuario o correo</label>
+            <label className="text-[#6B7A90] text-sm block mb-1">Usuario o correo</label>
             <input
               type="text"
               value={usuario}
               onChange={e => setUsuario(e.target.value)}
               placeholder="usuario o correo@ejemplo.com"
-              className="w-full bg-gray-800 border border-gray-700 text-white px-4 py-3 rounded-lg focus:outline-none focus:border-indigo-500"
+              className="w-full bg-[#F1F4F8] border border-[#D5DCE6] text-[#14213D] px-4 py-3 rounded-lg focus:outline-none focus:border-[#1F3F66]"
               onKeyDown={e => e.key === 'Enter' && handleLogin()}
             />
           </div>
 
           <div>
-            <label className="text-gray-400 text-sm block mb-1">Contraseña</label>
+            <label className="text-[#6B7A90] text-sm block mb-1">Contraseña</label>
             <input
               type="password"
               value={password}
               onChange={e => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full bg-gray-800 border border-gray-700 text-white px-4 py-3 rounded-lg focus:outline-none focus:border-indigo-500"
+              className="w-full bg-[#F1F4F8] border border-[#D5DCE6] text-[#14213D] px-4 py-3 rounded-lg focus:outline-none focus:border-[#1F3F66]"
               onKeyDown={e => e.key === 'Enter' && handleLogin()}
             />
           </div>
 
-          {error && <p className="text-red-400 text-sm">{error}</p>}
+          {error && <p className="text-red-600 text-sm">{error}</p>}
 
           <button
             onClick={handleLogin}
             disabled={loading}
-            className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-medium py-3 rounded-lg transition"
+            className="w-full bg-[#1F3F66] hover:bg-[#183252] disabled:opacity-50 text-white font-medium py-3 rounded-lg transition"
           >
             {loading ? 'Entrando...' : 'Entrar'}
           </button>

@@ -108,52 +108,52 @@ export default function Manifiestos() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white p-6">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-6">
       <div className="max-w-6xl mx-auto">
         <div className="mb-6">
           <h1 className="text-2xl font-semibold">Manifiestos de pasajeros</h1>
-          <p className="text-gray-400 text-sm">Sube el PDF del manifiesto y le aparece al operador en su sobre, con botones para llamar y mandar WhatsApp a cada cliente.</p>
+          <p className="text-[#6B7A90] text-sm">Sube el PDF del manifiesto y le aparece al operador en su sobre, con botones para llamar y mandar WhatsApp a cada cliente.</p>
         </div>
 
         <input ref={input} type="file" accept="application/pdf,.pdf" multiple className="hidden" onChange={alElegir} />
         <button onClick={() => input.current?.click()} disabled={leyendo}
-          className="w-full border-2 border-dashed border-indigo-700 hover:border-indigo-500 bg-indigo-950/30 rounded-xl py-8 text-lg font-medium disabled:opacity-50">
+          className="w-full border-2 border-dashed border-[#9FB3CC] hover:border-[#1F3F66] bg-[#F3F6FA] rounded-xl py-8 text-lg font-medium disabled:opacity-50">
           {leyendo ? 'Leyendo…' : '📄 Subir manifiesto(s) en PDF'}
-          <span className="block text-sm text-gray-400 font-normal mt-1">Puedes elegir varios a la vez</span>
+          <span className="block text-sm text-[#6B7A90] font-normal mt-1">Puedes elegir varios a la vez</span>
         </button>
 
-        {aviso && <p className="mt-4 text-sm bg-gray-900 border border-gray-700 rounded-lg px-4 py-2">{aviso}</p>}
+        {aviso && <p className="mt-4 text-sm bg-white border border-[#D5DCE6] rounded-lg px-4 py-2">{aviso}</p>}
 
         {pendientes.map(pd => (
-          <div key={pd.idx} className="mt-5 bg-gray-900 border border-indigo-800 rounded-xl p-4">
+          <div key={pd.idx} className="mt-5 bg-white border border-[#9FB3CC] rounded-xl p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div>
                 <p className="font-semibold">{pd.tour || pd.nombre}</p>
-                <p className="text-sm text-gray-400">{pd.nombre}{pd.fecha ? ` · ${pd.fecha}` : ''}{pd.operadorTexto ? ` · PDF dice: ${pd.operadorTexto}` : ''}</p>
+                <p className="text-sm text-[#6B7A90]">{pd.nombre}{pd.fecha ? ` · ${pd.fecha}` : ''}{pd.operadorTexto ? ` · PDF dice: ${pd.operadorTexto}` : ''}</p>
               </div>
-              <button onClick={() => setPendientes(p => p.filter(x => x.idx !== pd.idx))} className="text-sm text-gray-400 hover:text-white">Descartar</button>
+              <button onClick={() => setPendientes(p => p.filter(x => x.idx !== pd.idx))} className="text-sm text-[#6B7A90] hover:text-[#1F3F66]">Descartar</button>
             </div>
-            {pd.error && <p className="text-sm text-red-300 bg-red-950/50 rounded-lg px-3 py-2 mb-3">{pd.error}</p>}
+            {pd.error && <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2 mb-3">{pd.error}</p>}
             {!!pd.pasajeros.length && (
               <>
-                <label className="text-sm text-gray-400 block mb-1">¿De qué asignación es? (fecha {pd.fecha})</label>
+                <label className="text-sm text-[#6B7A90] block mb-1">¿De qué asignación es? (fecha {pd.fecha})</label>
                 <select value={pd.asignacionId} onChange={e => cambiar(pd.idx, { asignacionId: e.target.value, error: undefined })}
-                  className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm mb-3 w-full max-w-lg">
+                  className="bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm mb-3 w-full max-w-lg">
                   <option value="">— Elegir —</option>
                   {pd.asigsFecha.map(a => <option key={a.id} value={a.id}>{etiqueta(a)}</option>)}
                 </select>
-                {!pd.asigsFecha.length && <p className="text-sm text-yellow-300 mb-3">No hay asignaciones el {pd.fecha}. Crea primero la asignación y vuelve a subir el PDF.</p>}
-                <p className="text-xs text-gray-500 mb-2">Revisa que esté bien; puedes corregir cualquier dato antes de guardar.</p>
+                {!pd.asigsFecha.length && <p className="text-sm text-yellow-700 mb-3">No hay asignaciones el {pd.fecha}. Crea primero la asignación y vuelve a subir el PDF.</p>}
+                <p className="text-xs text-[#8592A6] mb-2">Revisa que esté bien; puedes corregir cualquier dato antes de guardar.</p>
                 <div className="overflow-x-auto">
                   <table className="text-sm w-full">
-                    <thead><tr className="text-gray-400 text-left">{CAMPOS.map(c => <th key={c.k} className="px-1 pb-1 font-normal">{c.t}</th>)}</tr></thead>
+                    <thead><tr className="text-[#6B7A90] text-left">{CAMPOS.map(c => <th key={c.k} className="px-1 pb-1 font-normal">{c.t}</th>)}</tr></thead>
                     <tbody>
                       {pd.pasajeros.map((ps, i) => (
                         <tr key={i}>
                           {CAMPOS.map(c => (
                             <td key={c.k} className="p-1">
                               <input value={ps[c.k]} onChange={e => cambiarPasajero(pd.idx, i, c.k, e.target.value)}
-                                className={`${c.w} w-full bg-gray-800 border border-gray-700 rounded px-2 py-1`} />
+                                className={`${c.w} w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded px-2 py-1`} />
                             </td>
                           ))}
                         </tr>
@@ -162,7 +162,7 @@ export default function Manifiestos() {
                   </table>
                 </div>
                 <button onClick={() => guardar(pd)} disabled={pd.guardando}
-                  className="mt-3 bg-indigo-600 hover:bg-indigo-700 px-5 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
+                  className="mt-3 bg-[#1F3F66] hover:bg-[#183252] px-5 py-2 rounded-lg text-sm font-medium disabled:opacity-50 text-white">
                   {pd.guardando ? 'Guardando…' : `💾 Guardar ${pd.pasajeros.length} pasajeros`}
                 </button>
               </>
@@ -173,30 +173,30 @@ export default function Manifiestos() {
         <div className="flex flex-wrap items-center gap-2 mt-10 mb-3">
           <h2 className="text-lg font-semibold mr-auto">Servicios del día</h2>
           <input type="date" value={fecha} onChange={e => e.target.value && setFecha(e.target.value)}
-            className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-          <button onClick={() => setFecha(hoyLocal())} className="bg-gray-800 hover:bg-gray-700 px-3 py-2 rounded-lg text-sm">Hoy</button>
+            className="bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm" />
+          <button onClick={() => setFecha(hoyLocal())} className="bg-[#F1F4F8] hover:bg-[#E3E8EF] px-3 py-2 rounded-lg text-sm">Hoy</button>
         </div>
-        {!asigs.length && <p className="text-gray-500 text-sm">No hay asignaciones este día.</p>}
+        {!asigs.length && <p className="text-[#8592A6] text-sm">No hay asignaciones este día.</p>}
         <div className="space-y-2">
           {asigs.map(a => {
             const m = mans.find(x => x.asignacion_id === a.id)
             return (
-              <div key={a.id} className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3">
+              <div key={a.id} className="bg-white border border-[#E3E8EF] rounded-lg px-4 py-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="text-sm">{etiqueta(a)}</span>
                   {m ? (
                     <>
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-green-900/60 text-green-300">✅ {m.pasajeros?.length || 0} pasajeros</span>
-                      <button onClick={() => setAbierto(abierto === m.id ? null : m.id)} className="text-sm text-indigo-300">{abierto === m.id ? 'Ocultar' : 'Ver'}</button>
-                      <button onClick={() => borrar(m)} className="text-sm text-gray-500 hover:text-red-300">Quitar</button>
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700">✅ {m.pasajeros?.length || 0} pasajeros</span>
+                      <button onClick={() => setAbierto(abierto === m.id ? null : m.id)} className="text-sm text-[#1F3F66]">{abierto === m.id ? 'Ocultar' : 'Ver'}</button>
+                      <button onClick={() => borrar(m)} className="text-sm text-[#8592A6] hover:text-red-700">Quitar</button>
                     </>
-                  ) : <span className="text-xs px-2 py-0.5 rounded-full bg-gray-800 text-gray-400">Sin manifiesto</span>}
+                  ) : <span className="text-xs px-2 py-0.5 rounded-full bg-[#F1F4F8] text-[#6B7A90]">Sin manifiesto</span>}
                 </div>
                 {m && abierto === m.id && (
-                  <div className="mt-3 text-sm text-gray-300 space-y-1">
-                    <p className="text-gray-400">{m.tour}</p>
+                  <div className="mt-3 text-sm text-[#4A5A70] space-y-1">
+                    <p className="text-[#6B7A90]">{m.tour}</p>
                     {(m.pasajeros || []).map((p: Pasajero, i: number) => (
-                      <p key={i}>{i + 1}. <b>{p.nombre}</b> · {p.hotel} · {p.telefono} · {p.pickup} · {p.pax} · <span className={estaPagado(p.saldo) ? 'text-green-400' : 'text-red-400'}>{p.saldo}</span></p>
+                      <p key={i}>{i + 1}. <b>{p.nombre}</b> · {p.hotel} · {p.telefono} · {p.pickup} · {p.pax} · <span className={estaPagado(p.saldo) ? 'text-green-600' : 'text-red-600'}>{p.saldo}</span></p>
                     ))}
                   </div>
                 )}
