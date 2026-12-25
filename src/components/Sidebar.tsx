@@ -32,6 +32,9 @@ export default function Sidebar() {
   const pathname = usePathname()
   const router = useRouter()
   const [collapsed, setCollapsed] = useState(false)
+  const [cajon, setCajon] = useState(false)
+  // Al cambiar de pantalla se cierra el menú del celular
+  useEffect(() => { setCajon(false) }, [pathname])
   const [admin, setAdmin] = useState(false)
   const [usuario, setUsuario] = useState<string | null>(null)
   const [cargando, setCargando] = useState(true)
@@ -126,9 +129,78 @@ export default function Sidebar() {
   // Solo se muestran los botones que esta persona realmente puede abrir
   const navVisible = admin ? nav : nav.filter((i) => esRutaDeTodos(i.href))
 
+  // En el celular: barra arriba, botones principales abajo y el resto en "Más"
+  const PRINCIPALES = ['/', '/historial', '/revisiones', '/manifiestos']
+  const abajo = navVisible.filter(i => PRINCIPALES.includes(i.href)).slice(0, 4)
+  const actual = nav.find(i => i.href === pathname)
   return (
     <>
-      <aside className={`flex flex-col bg-white border-r border-[#E3E8EF] transition-all duration-300 ${collapsed ? 'w-16' : 'w-56'} h-screen sticky top-0 shrink-0`}>
+      {/* ---------- Celular: barra de arriba ---------- */}
+      <header className="md:hidden sticky top-0 z-40 bg-white border-b border-[#E3E8EF]">
+        <div className="h-14 px-4 flex items-center gap-3">
+          <LogoPin className="w-7 h-8 shrink-0" />
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="font-bold text-[#1F3F66] truncate">{actual?.label || 'Turiticket'}</p>
+            <p className="text-[11px] text-[#6B7A90]">Turiticket Operaciones</p>
+          </div>
+          {!cargando && !usuario && (
+            <Link href="/login" className="text-sm font-semibold text-[#1F3F66]">Iniciar sesión</Link>
+          )}
+        </div>
+        <div className="h-[3px] bg-[#D9272D]" />
+      </header>
+
+      {/* ---------- Celular: botones de abajo ---------- */}
+      {!cargando && usuario && (
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#E3E8EF] pb-[env(safe-area-inset-bottom)]">
+          <div className="grid grid-cols-5">
+            {abajo.map(({ href, icon, label }) => {
+              const activo = pathname === href
+              return (
+                <Link key={href} href={href} className={`flex flex-col items-center justify-center gap-0.5 h-16 text-[11px] ${activo ? 'text-[#1F3F66] font-semibold' : 'text-[#6B7A90]'}`}>
+                  <span className={`px-3 py-1 rounded-full ${activo ? 'bg-[#E8EEF6]' : ''}`}><Icono n={icon} className="w-5 h-5" /></span>
+                  {label}
+                </Link>
+              )
+            })}
+            <button onClick={() => setCajon(true)} className={`flex flex-col items-center justify-center gap-0.5 h-16 text-[11px] ${cajon ? 'text-[#1F3F66] font-semibold' : 'text-[#6B7A90]'}`}>
+              <span className="px-3 py-1 rounded-full"><svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg></span>
+              Más
+            </button>
+          </div>
+        </nav>
+      )}
+
+      {/* ---------- Celular: cajón con todo el menú ---------- */}
+      {cajon && (
+        <div className="md:hidden fixed inset-0 z-50 bg-[#14213D]/40" onClick={() => setCajon(false)}>
+          <div className="absolute bottom-0 inset-x-0 bg-white rounded-t-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="w-10 h-1 rounded-full bg-[#D5DCE6] mx-auto mb-4" />
+            <div className="grid grid-cols-3 gap-2">
+              {navVisible.map(({ href, icon, label }) => {
+                const activo = pathname === href
+                return (
+                  <Link key={href} href={href} className={`flex flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-xs text-center ${activo ? 'border-[#1F3F66] bg-[#EEF3F9] text-[#1F3F66] font-semibold' : 'border-[#E3E8EF] text-[#4A5A70]'}`}>
+                    <Icono n={icon} className="w-6 h-6" />{label}
+                  </Link>
+                )
+              })}
+            </div>
+            {usuario && (
+              <div className="mt-4 pt-3 border-t border-[#E3E8EF] flex items-center gap-3">
+                <span className="w-8 h-8 rounded-full bg-[#E8EEF6] text-[#1F3F66] text-xs font-bold flex items-center justify-center shrink-0">{usuario.slice(0, 2).toUpperCase()}</span>
+                <p className="text-xs text-[#6B7A90] truncate flex-1">{usuario}</p>
+                <button onClick={() => void cerrarSesion()} className="text-sm font-medium text-[#B3191F] flex items-center gap-1.5">
+                  <Icono n="salir" className="w-4 h-4" /> Cerrar sesión
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ---------- Computadora: menú lateral ---------- */}
+      <aside className={`hidden md:flex flex-col bg-white border-r border-[#E3E8EF] transition-all duration-300 ${collapsed ? 'w-16' : 'w-56'} h-screen sticky top-0 shrink-0`}>
         <div className="flex items-center gap-2.5 px-3 h-16 border-b border-[#E3E8EF]">
           <LogoPin className="w-8 h-9 shrink-0" />
           {!collapsed && (

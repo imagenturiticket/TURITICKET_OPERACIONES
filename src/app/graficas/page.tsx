@@ -78,7 +78,7 @@ export default function Graficas() {
   const nombreMes = new Date(`${mes}-15`).toLocaleString('es-MX', { month: 'long', year: 'numeric' })
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-6">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-4 md:p-6">
       <div className="max-w-5xl mx-auto space-y-6">
 
         {/* Header */}

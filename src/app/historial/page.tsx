@@ -500,7 +500,7 @@ export default function Historial() {
   const nombreMes = new Date(`${mes}-15`).toLocaleString('es-MX', { month: 'long', year: 'numeric' })
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-4">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-3 md:p-4">
       <div className="max-w-screen-2xl mx-auto">
 
         <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">

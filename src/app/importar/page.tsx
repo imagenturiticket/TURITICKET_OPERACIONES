@@ -49,7 +49,7 @@ export default function Importar() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-6">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-4 md:p-6">
       <div className="max-w-4xl mx-auto">
         <div className="mb-6"><h1 className="text-2xl font-semibold">Importar datos</h1><p className="text-[#6B7A90] text-sm">Pega datos en formato CSV para importar masivamente</p></div>
         <div className="bg-white rounded-xl p-4 mb-4 text-xs text-[#6B7A90]">

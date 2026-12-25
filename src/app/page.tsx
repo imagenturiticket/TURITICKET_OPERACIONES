@@ -44,25 +44,27 @@ function CampoHora({ value, onChange, placeholder }: any) {
   return (
     <input type={libre ? 'text' : 'time'} placeholder={placeholder} value={value || ''}
       onChange={e => onChange(e.target.value)}
-      className="bg-[#F1F4F8] border border-sky-200 rounded px-2 py-1 text-sm w-28 text-[#14213D]" />
+      className="w-full bg-white border border-sky-200 rounded-lg px-2 py-2 text-sm text-[#14213D]" />
   )
 }
 
 // Bloque resaltado con la hora y el lugar donde se recoge al primer cliente.
 function BloqueRecoleccion({ a, onChange, conFin }: any) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5 bg-sky-50 border border-sky-200 rounded-lg px-2 py-1">
-      <span className="text-[11px] font-semibold text-sky-700 uppercase tracking-wide">📍 Recolección</span>
-      <CampoHora value={a.hora_inicio} placeholder="Hora" onChange={(v: string) => onChange(a.id, 'hora_inicio', v)} />
-      <input placeholder="Hotel / lugar del 1er cliente" value={a.lugar_inicio || ''}
-        onChange={e => onChange(a.id, 'lugar_inicio', e.target.value)}
-        className="bg-[#F1F4F8] border border-sky-200 rounded px-2 py-1 text-sm w-48 text-[#14213D]" />
-      {conFin && (
-        <>
-          <span className="text-[11px] text-sky-700 ml-1">Termina</span>
-          <CampoHora value={a.hora_fin} placeholder="Si se sabe" onChange={(v: string) => onChange(a.id, 'hora_fin', v)} />
-        </>
-      )}
+    <div className="bg-sky-50 border border-sky-200 rounded-lg p-2">
+      <p className="text-[11px] font-semibold text-sky-700 uppercase tracking-wide mb-1">📍 Recolección</p>
+      <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-2">
+        <CampoHora value={a.hora_inicio} placeholder="Hora" onChange={(v: string) => onChange(a.id, 'hora_inicio', v)} />
+        <input placeholder="Hotel / lugar del 1er cliente" value={a.lugar_inicio || ''}
+          onChange={e => onChange(a.id, 'lugar_inicio', e.target.value)}
+          className="w-full bg-white border border-sky-200 rounded-lg px-2.5 py-2 text-sm text-[#14213D]" />
+        {conFin && (
+          <>
+            <span className="text-[11px] text-sky-700 self-center">Termina</span>
+            <CampoHora value={a.hora_fin} placeholder="Si se sabe" onChange={(v: string) => onChange(a.id, 'hora_fin', v)} />
+          </>
+        )}
+      </div>
     </div>
   )
 }
@@ -91,56 +93,67 @@ function FilaAsignacion({ a, operadores, unidades, onChange, onDelete, recos, on
   }
 
   return (
-    <div className="bg-[#F1F4F8] rounded-xl p-3 border border-[#D5DCE6] space-y-2">
-      <div className="flex flex-wrap gap-2 items-center">
+    <div className="bg-white rounded-xl p-3 border border-[#D5DCE6] space-y-2.5">
+      {/* Encabezado: tipo, mensaje al operador y quitar */}
+      <div className="flex items-center gap-2">
         <span className={`text-xs font-semibold px-2 py-1 rounded-full ${TIPO_COLOR[a.tipo]}`}>{a.tipo}</span>
-
-        {a.tipo === 'tour' && (
-          <>
-            <select value={a.destino || ''} onChange={e => onChange(a.id, 'destino', e.target.value)}
-              className="bg-[#E3E8EF] border border-[#C9D3E0] rounded px-2 py-1 text-sm text-[#14213D] w-36">
-              <option value="">Destino</option>
-              {DESTINOS_TOUR.map(d => <option key={d} value={d}>{d}</option>)}
-            </select>
-            <input type="number" placeholder="Pax" value={a.pax || ''} onChange={e => onChange(a.id, 'pax', parseInt(e.target.value))}
-              className="bg-[#E3E8EF] border border-[#C9D3E0] rounded px-2 py-1 text-sm w-16 text-[#14213D]" />
-          </>
-        )}
-
-        {a.tipo === 'transfer' && (
-          <input placeholder="Notas" value={a.nota || ''} onChange={e => onChange(a.id, 'nota', e.target.value)}
-            className="bg-[#E3E8EF] border border-[#C9D3E0] rounded px-2 py-1 text-sm w-36 text-[#14213D]" />
-        )}
-
-        {a.tipo === 'renta' && (
-          <input placeholder="Cliente" value={a.cliente || ''} onChange={e => onChange(a.id, 'cliente', e.target.value)}
-            className="bg-[#E3E8EF] border border-[#C9D3E0] rounded px-2 py-1 text-sm w-36 text-[#14213D]" />
-        )}
-
-        <select value={a.operador_id || ''} onChange={e => elegirOperador(e.target.value)}
-          className="bg-[#E3E8EF] border border-[#C9D3E0] rounded px-2 py-1 text-sm text-[#14213D] max-w-[260px]">
-          <option value="" disabled className="text-[#8592A6]">— Operador —</option>
-          {ordenados.map((o: any) => {
-            const r = recosArr.find(x => x.operador_id === o.id)
-            const motivo = r && r.nivel !== 'recomendado' && r.nivel !== 'ok' ? ` · ${r.autorizar || r.razones[0]}` : ''
-            return <option key={o.id} value={o.id}>{r ? ICONO_NIVEL[r.nivel] + ' ' : ''}{o.nombre}{motivo}</option>
-          })}
-        </select>
-
-        <select value={a.unidad_id || ''} onChange={e => onChange(a.id, 'unidad_id', e.target.value)}
-          className="bg-[#E3E8EF] border border-[#C9D3E0] rounded px-2 py-1 text-sm text-[#14213D]">
-          <option value="" disabled className="text-[#8592A6]">— Unidad —</option>
-          {unidades.map((u: any) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
-        </select>
-
         {onCopiarMensaje && (
           <button onClick={() => onCopiarMensaje(a)} title="Copia el mensaje para el operador y abre su grupo de WhatsApp"
-            className="bg-emerald-800 hover:bg-emerald-700 text-white px-2 py-1 rounded text-xs font-medium">
+            className="ml-auto bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">
             💬 Mensaje operador
           </button>
         )}
+        <button onClick={() => onDelete(a.id, a.isNew)} aria-label="Quitar asignación"
+          className={`${onCopiarMensaje ? '' : 'ml-auto'} w-8 h-8 rounded-lg text-[#8592A6] hover:text-red-600 hover:bg-red-50 text-xl leading-none`}>×</button>
+      </div>
 
-        <button onClick={() => onDelete(a.id, a.isNew)} className="ml-auto text-[#8592A6] hover:text-red-600 text-xl leading-none">×</button>
+      {/* Datos: en el celular, dos columnas con su nombre arriba */}
+      <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2">
+        {a.tipo === 'tour' && (
+          <>
+            <label className="block">
+              <span className="block text-[11px] text-[#6B7A90] mb-0.5">Destino</span>
+              <select value={a.destino || ''} onChange={e => onChange(a.id, 'destino', e.target.value)} className="w-full bg-white border border-[#C9D3E0] rounded-lg px-2.5 py-2 text-sm text-[#14213D]">
+                <option value="">Elegir…</option>
+                {DESTINOS_TOUR.map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </label>
+            <label className="block">
+              <span className="block text-[11px] text-[#6B7A90] mb-0.5">Pax</span>
+              <input type="number" inputMode="numeric" placeholder="0" value={a.pax || ''} onChange={e => onChange(a.id, 'pax', parseInt(e.target.value))} className="w-full bg-white border border-[#C9D3E0] rounded-lg px-2.5 py-2 text-sm text-[#14213D]" />
+            </label>
+          </>
+        )}
+        {a.tipo === 'transfer' && (
+          <label className="block col-span-2 md:col-span-1">
+            <span className="block text-[11px] text-[#6B7A90] mb-0.5">Notas</span>
+            <input placeholder="Notas" value={a.nota || ''} onChange={e => onChange(a.id, 'nota', e.target.value)} className="w-full bg-white border border-[#C9D3E0] rounded-lg px-2.5 py-2 text-sm text-[#14213D]" />
+          </label>
+        )}
+        {a.tipo === 'renta' && (
+          <label className="block col-span-2 md:col-span-1">
+            <span className="block text-[11px] text-[#6B7A90] mb-0.5">Cliente</span>
+            <input placeholder="Cliente" value={a.cliente || ''} onChange={e => onChange(a.id, 'cliente', e.target.value)} className="w-full bg-white border border-[#C9D3E0] rounded-lg px-2.5 py-2 text-sm text-[#14213D]" />
+          </label>
+        )}
+        <label className="block col-span-2 md:col-span-1">
+          <span className="block text-[11px] text-[#6B7A90] mb-0.5">Operador</span>
+          <select value={a.operador_id || ''} onChange={e => elegirOperador(e.target.value)} className="w-full bg-white border border-[#C9D3E0] rounded-lg px-2.5 py-2 text-sm text-[#14213D]">
+            <option value="" disabled>Elegir…</option>
+            {ordenados.map((o: any) => {
+              const r = recosArr.find(x => x.operador_id === o.id)
+              const motivo = r && r.nivel !== 'recomendado' && r.nivel !== 'ok' ? ` · ${r.autorizar || r.razones[0]}` : ''
+              return <option key={o.id} value={o.id}>{r ? ICONO_NIVEL[r.nivel] + ' ' : ''}{o.nombre}{motivo}</option>
+            })}
+          </select>
+        </label>
+        <label className="block col-span-2 md:col-span-1">
+          <span className="block text-[11px] text-[#6B7A90] mb-0.5">Unidad</span>
+          <select value={a.unidad_id || ''} onChange={e => onChange(a.id, 'unidad_id', e.target.value)} className="w-full bg-white border border-[#C9D3E0] rounded-lg px-2.5 py-2 text-sm text-[#14213D]">
+            <option value="" disabled>Elegir…</option>
+            {unidades.map((u: any) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
+          </select>
+        </label>
       </div>
 
       {(a.tipo === 'tour' || a.tipo === 'transfer' || a.tipo === 'renta') && (
@@ -457,7 +470,7 @@ export default function Home() {
   const fijosOrdenados = operadores.filter(op => FIJOS.includes(op.nombre))
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-4">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-3 md:p-4">
       <div className="max-w-5xl mx-auto space-y-6">
 
         <div className="flex items-center justify-between">

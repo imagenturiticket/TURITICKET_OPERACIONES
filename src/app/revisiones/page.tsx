@@ -111,7 +111,7 @@ export default function Revisiones() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-6">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-4 md:p-6">
       <div className="max-w-6xl mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>

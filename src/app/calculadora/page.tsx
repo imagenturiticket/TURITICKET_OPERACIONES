@@ -906,7 +906,7 @@ export default function Calculadora() {
   for (const f of filas) conteoPorFecha[f.fecha] = (conteoPorFecha[f.fecha] || 0) + 1
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-6">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div><h1 className="text-2xl font-semibold">Calculadora de pagos</h1><p className="text-[#6B7A90] text-sm">Pago quincenal por operador</p></div>

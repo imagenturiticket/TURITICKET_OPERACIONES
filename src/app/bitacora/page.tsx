@@ -303,7 +303,7 @@ export default function Bitacora() {
   const dashboard = getDashboardKm()
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-4">
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-3 md:p-4">
       <div className="max-w-7xl mx-auto">
 
         <div className="flex items-center justify-between mb-6">
