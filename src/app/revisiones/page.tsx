@@ -8,9 +8,10 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { ordenarOperadores } from '@/lib/operadores'
-import { FOTOS, textoNivel, hoyLocal, huellaPin, urlArchivo } from '@/lib/revision'
+import { FOTOS, textoNivel, alertaNivel, hoyLocal, huellaPin, urlArchivo } from '@/lib/revision'
 
-const colorNivel: Record<string, string> = { bien: 'bg-green-900/60 text-green-300', bajo: 'bg-yellow-900/60 text-yellow-300', muy_bajo: 'bg-red-900/60 text-red-300' }
+const colorAlerta = { ok: 'bg-green-900/60 text-green-300', amarillo: 'bg-yellow-900/60 text-yellow-300', rojo: 'bg-red-900/60 text-red-300' }
+const colorNivel = (v?: string) => colorAlerta[alertaNivel(v)]
 
 function sumarDias(f: string, n: number) {
   const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return hoyLocal(d)
@@ -61,9 +62,10 @@ export default function Revisiones() {
     if (r.omitida) alertas.push({ tipo: 'gris', texto: `${quien}: entró sin revisión de ${r.momento} (“${r.motivo_omision}”)` })
     if (r.todo_bien === false) alertas.push({ tipo: 'rojo', texto: `${quien}: reportó algo en la unidad al ${r.momento === 'salida' ? 'salir' : 'regresar'}${r.audio ? ' (nota de voz)' : ''}${r.nota ? `: “${r.nota}”` : ''}` })
     for (const campo of ['aceite', 'anticongelante']) {
-      if (r[campo] === 'bajo' || r[campo] === 'muy_bajo') alertas.push({ tipo: r[campo] === 'muy_bajo' ? 'rojo' : 'amarillo', texto: `${quien}: ${campo} ${textoNivel(r[campo]).toLowerCase()}` })
+      const a = alertaNivel(r[campo])
+      if (a !== 'ok') alertas.push({ tipo: a, texto: `${quien}: ${campo} en ${textoNivel(r[campo]).toLowerCase()}` })
     }
-    if (r.gasolina === '1/4') alertas.push({ tipo: 'amarillo', texto: `${quien}: gasolina en 1/4` })
+    if (alertaNivel(r.gasolina) !== 'ok') alertas.push({ tipo: alertaNivel(r.gasolina), texto: `${quien}: gasolina en ${textoNivel(r.gasolina).toLowerCase()}` })
   }
   const esPasadoOHoy = fecha <= hoyLocal()
   if (esPasadoOHoy) {
@@ -131,9 +133,9 @@ export default function Revisiones() {
                       <span className="text-gray-400">{hora(r.created_at)}</span>
                       {r.omitida && <span className="px-2 py-0.5 rounded-full bg-gray-700">Sin revisión · {r.motivo_omision}</span>}
                       {r.kilometraje && <span className="text-gray-300">🔢 {Number(r.kilometraje).toLocaleString('es-MX')} km</span>}
-                      {r.aceite && <span className={`px-2 py-0.5 rounded-full ${colorNivel[r.aceite]}`}>🛢️ Aceite: {textoNivel(r.aceite)}</span>}
-                      {r.anticongelante && <span className={`px-2 py-0.5 rounded-full ${colorNivel[r.anticongelante]}`}>💧 Anticongelante: {textoNivel(r.anticongelante)}</span>}
-                      {r.gasolina && <span className="px-2 py-0.5 rounded-full bg-gray-800">⛽ {r.gasolina === 'lleno' ? 'Lleno' : r.gasolina}</span>}
+                      {r.aceite && <span className={`px-2 py-0.5 rounded-full ${colorNivel(r.aceite)}`}>🛢️ Aceite: {textoNivel(r.aceite)}</span>}
+                      {r.anticongelante && <span className={`px-2 py-0.5 rounded-full ${colorNivel(r.anticongelante)}`}>💧 Anticongelante: {textoNivel(r.anticongelante)}</span>}
+                      {r.gasolina && <span className={`px-2 py-0.5 rounded-full ${colorNivel(r.gasolina)}`}>⛽ Gasolina: {textoNivel(r.gasolina)}</span>}
                       {r.todo_bien === true && <span className="px-2 py-0.5 rounded-full bg-green-900/60 text-green-300">✅ Todo bien</span>}
                       {r.todo_bien === false && <span className="px-2 py-0.5 rounded-full bg-red-900/60 text-red-300">⚠️ Reportó algo</span>}
                     </div>

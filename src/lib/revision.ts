@@ -18,17 +18,33 @@ export const FOTOS = [
 ] as const
 export type LadoFoto = typeof FOTOS[number]['clave']
 
+// Escala de nivel (de arriba hacia abajo, como el medidor)
 export const NIVELES = [
-  { valor: 'bien',     texto: 'Bien',     color: 'bg-green-600' },
-  { valor: 'bajo',     texto: 'Bajo',     color: 'bg-yellow-500' },
-  { valor: 'muy_bajo', texto: 'Muy bajo', color: 'bg-red-600' },
+  { valor: 'lleno', texto: 'Lleno' },
+  { valor: '3/4',   texto: '3/4' },
+  { valor: '1/2',   texto: '1/2' },
+  { valor: '1/4',   texto: '1/4' },
+  { valor: 'bajo',  texto: 'Bajo' },
 ]
-export const GASOLINA = ['1/4', '1/2', '3/4', 'lleno']
+export const GASOLINA = [
+  { valor: 'lleno',   texto: 'Lleno' },
+  { valor: '3/4',     texto: '3/4' },
+  { valor: '1/2',     texto: '1/2' },
+  { valor: '1/4',     texto: '1/4' },
+  { valor: 'reserva', texto: 'Reserva' },
+]
+/** 'rojo' | 'amarillo' | 'ok' según el nivel */
+export function alertaNivel(v?: string | null): 'rojo' | 'amarillo' | 'ok' {
+  if (v === 'bajo' || v === 'muy_bajo' || v === 'reserva') return 'rojo'
+  if (v === '1/4') return 'amarillo'
+  return 'ok'
+}
 
 export const MOTIVOS_OMISION = ['Se me hizo tarde', 'Mi celular falla', 'No tengo internet', 'Otro']
 
 export function textoNivel(v?: string | null) {
-  return NIVELES.find(n => n.valor === v)?.texto || v || '—'
+  const viejos: Record<string, string> = { bien: 'Bien', muy_bajo: 'Muy bajo' }
+  return [...NIVELES, ...GASOLINA].find(n => n.valor === v)?.texto || viejos[v || ''] || v || '—'
 }
 
 /** Fecha de hoy en hora de México (no UTC) como AAAA-MM-DD */

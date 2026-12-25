@@ -3,16 +3,16 @@
 // APP DE OPERADORES
 // Entran con su nombre + PIN (se queda guardado en el celular).
 // Ven su servicio del día y, antes de abrir su sobre, hacen la
-// revisión de la unidad: 5 fotos, niveles, gasolina y kilometraje.
-// Al regresar: 5 fotos, kilometraje y "¿todo bien?".
-// Pensada para usarse con un dedo, letra grande y pocos pasos.
+// revisión de la unidad: 5 fotos, aceite, anticongelante,
+// gasolina y kilometraje. Al regresar: 5 fotos, km y "¿todo bien?".
+// Diseño: fondo blanco, azul marino y rojo de Turiticket.
 // ============================================================
 import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { ordenarOperadores } from '@/lib/operadores'
 import {
   FOTOS, NIVELES, GASOLINA, MOTIVOS_OMISION, BLOQUEO_DESDE,
-  hoyLocal, huellaPin, comprimirFoto, subirArchivo, slug, type LadoFoto,
+  hoyLocal, huellaPin, comprimirFoto, subirArchivo, slug,
 } from '@/lib/revision'
 import {
   mensajeVoyLlegando, mensajeYaLlegue, linkWhatsApp, telefonoLlamada, estaPagado, totalPax, type Pasajero,
@@ -24,6 +24,70 @@ type Sesion = { id: string; nombre: string; huella: string }
 function leerLocal(clave: string) { try { return JSON.parse(localStorage.getItem(clave) || 'null') } catch { return null } }
 function guardarLocal(clave: string, v: any) { try { localStorage.setItem(clave, JSON.stringify(v)) } catch {} }
 function borrarLocal(clave: string) { try { localStorage.removeItem(clave) } catch {} }
+function vibrar(ms = 12) { try { navigator.vibrate?.(ms) } catch {} }
+
+// ------------------------------------------------------------
+// Estilos base
+// ------------------------------------------------------------
+const BTN = 'w-full rounded-xl py-3.5 text-[17px] font-semibold transition active:scale-[.98] disabled:opacity-40'
+const BTN_PRI = `${BTN} bg-[#1F3F66] text-white shadow-sm`
+const BTN_SEC = `${BTN} bg-white text-[#1F3F66] border border-[#C9D3E0]`
+const TARJETA = 'bg-white rounded-2xl border border-[#E3E8EF] shadow-[0_1px_2px_rgba(16,24,40,.05)]'
+
+// Íconos (línea, 24×24)
+const RUTAS: Record<string, string> = {
+  camara: 'M4 8h3l2-3h6l2 3h3v11H4z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  candado: 'M6 11h12v9H6z M8 11V8a4 4 0 0 1 8 0v3',
+  reloj: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 7v5l3 2',
+  pin: 'M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  personas: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6 M16 4.5a3.5 3.5 0 0 1 0 6.5 M18 14c2 .7 3 2.8 3 6',
+  telefono: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z',
+  mensaje: 'M4 5h16v11H9l-5 4z',
+  palomita: 'M5 12.5l4.5 4.5L19 7.5',
+  flecha: 'M15 5l-7 7 7 7',
+  derecha: 'M9 5l7 7-7 7',
+  alerta: 'M12 4l9 16H3z M12 10v4 M12 17.5v.5',
+  micro: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z M5 11a7 7 0 0 0 14 0 M12 18v3',
+  alto: 'M7 7h10v10H7z',
+  salir: 'M15 4h4v16h-4 M10 8l-4 4 4 4 M6 12h10',
+  camioneta: 'M3 7h11l4 4h3v6H3z M7 19a1.8 1.8 0 1 0 0-3.6A1.8 1.8 0 0 0 7 19z M17 19a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z M14 7v4h4',
+  documento: 'M7 3h7l4 4v14H7z M14 3v4h4 M10 12h5 M10 16h5',
+  repetir: 'M4 12a8 8 0 0 1 14-5.3L20 9 M20 4v5h-5 M20 12a8 8 0 0 1-14 5.3L4 15 M4 20v-5h5',
+}
+function Icono({ n, className = 'w-5 h-5', grosor = 1.8 }: { n: string; className?: string; grosor?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={grosor} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d={RUTAS[n]} />
+    </svg>
+  )
+}
+
+function Marca() {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className="w-9 h-9 rounded-lg bg-[#1F3F66] text-white flex items-center justify-center"><Icono n="camioneta" className="w-5 h-5" /></span>
+      <span className="leading-tight">
+        <span className="block font-bold text-[#1F3F66] tracking-tight">Turiticket</span>
+        <span className="block text-xs text-[#6B7A90]">Operadores</span>
+      </span>
+    </div>
+  )
+}
+
+function Pantalla({ children, barra }: { children: React.ReactNode; barra?: React.ReactNode }) {
+  return (
+    <div className="min-h-screen bg-[#F5F7FA] text-[#14213D]">
+      <header className="sticky top-0 z-30 bg-white border-b border-[#E3E8EF]">
+        <div className="max-w-md mx-auto px-4 h-14 flex items-center justify-between">
+          <Marca />
+          {barra}
+        </div>
+        <div className="h-[3px] bg-[#D9272D]" />
+      </header>
+      <main className="max-w-md mx-auto px-4 pt-5 pb-12">{children}</main>
+    </div>
+  )
+}
 
 // ------------------------------------------------------------
 export default function AppOperador() {
@@ -44,18 +108,19 @@ export default function AppOperador() {
     })()
   }, [supabase])
 
-  if (!listo) return <Pantalla><p className="text-center text-xl text-blue-100 mt-32">Cargando…</p></Pantalla>
+  if (!listo) return <Pantalla><p className="text-center text-[#6B7A90] mt-24">Cargando…</p></Pantalla>
   if (!sesion) return <Entrar supabase={supabase} onEntrar={s => { guardarLocal(CLAVE_SESION, s); setSesion(s) }} />
   return <MiDia supabase={supabase} sesion={sesion} onSalir={() => { borrarLocal(CLAVE_SESION); setSesion(null) }} />
-}
-
-function Pantalla({ children }: { children: React.ReactNode }) {
-  return <div className="max-w-md mx-auto min-h-screen px-4 pb-10 pt-5 select-none">{children}</div>
 }
 
 // ============================================================
 // ENTRAR: toca tu nombre y pon tu PIN
 // ============================================================
+function Iniciales({ nombre, chica }: { nombre: string; chica?: boolean }) {
+  const ini = nombre.replace(/\(.*\)/, '').trim().split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase()
+  return <span className={`${chica ? 'w-9 h-9 text-sm' : 'w-11 h-11'} rounded-full bg-[#E8EEF6] text-[#1F3F66] font-bold flex items-center justify-center shrink-0`}>{ini}</span>
+}
+
 function Entrar({ supabase, onEntrar }: { supabase: any; onEntrar: (s: Sesion) => void }) {
   const [ops, setOps] = useState<any[]>([])
   const [elegido, setElegido] = useState<any>(null)
@@ -73,52 +138,58 @@ function Entrar({ supabase, onEntrar }: { supabase: any; onEntrar: (s: Sesion) =
   async function teclear(d: string) {
     if (d === 'borrar') { setPin(p => p.slice(0, -1)); setError(''); return }
     const nuevo = (pin + d).slice(0, 4)
+    vibrar(8)
     setPin(nuevo); setError('')
     if (nuevo.length === 4) {
       const huella = await huellaPin(elegido.id, nuevo)
       if (huella === elegido.pin_hash) onEntrar({ id: elegido.id, nombre: elegido.nombre, huella })
-      else { setError('PIN incorrecto, intenta otra vez'); setTimeout(() => setPin(''), 400) }
+      else { vibrar(120); setError('PIN incorrecto. Intenta otra vez.'); setTimeout(() => setPin(''), 350) }
     }
   }
 
+  if (!elegido) return (
+    <Pantalla>
+      <h1 className="text-2xl font-bold tracking-tight">Bienvenido</h1>
+      <p className="text-[#6B7A90] mb-5">Selecciona tu nombre para entrar</p>
+      {cargando && <p className="text-[#6B7A90]">Cargando…</p>}
+      {!cargando && !ops.length && <p className="text-[#6B7A90]">Aún no hay operadores con acceso. Pide tu PIN en oficina.</p>}
+      <div className={`${TARJETA} divide-y divide-[#EEF1F5] overflow-hidden`}>
+        {ops.map(o => (
+          <button key={o.id} onClick={() => { setElegido(o); setPin('') }}
+            className="w-full flex items-center gap-3 px-4 py-3.5 text-left active:bg-[#F5F7FA]">
+            <Iniciales nombre={o.nombre} />
+            <span className="flex-1 text-[17px] font-semibold">{o.nombre}</span>
+            <Icono n="derecha" className="w-5 h-5 text-[#9AA7B8]" />
+          </button>
+        ))}
+      </div>
+    </Pantalla>
+  )
+
   return (
     <Pantalla>
-      <div className="text-center mt-6 mb-8">
-        <div className="text-6xl">🚐</div>
-        <h1 className="text-3xl font-bold mt-2">Turiticket</h1>
-        <p className="text-blue-200 text-lg">Operadores</p>
+      <button onClick={() => setElegido(null)} className="flex items-center gap-1 text-[#1F3F66] font-medium -ml-1 mb-4">
+        <Icono n="flecha" /> Cambiar de usuario
+      </button>
+      <div className="flex flex-col items-center">
+        <Iniciales nombre={elegido.nombre} />
+        <p className="text-xl font-bold mt-2">{elegido.nombre}</p>
+        <p className="text-[#6B7A90]">Escribe tu PIN de 4 números</p>
+        <div className="flex gap-4 my-5">
+          {[0, 1, 2, 3].map(i => (
+            <span key={i} className={`w-3.5 h-3.5 rounded-full transition ${pin.length > i ? 'bg-[#1F3F66]' : 'bg-[#D5DCE6]'} ${error ? 'bg-[#D9272D]' : ''}`} />
+          ))}
+        </div>
+        <p className="text-[#D9272D] text-sm h-5 mb-2">{error}</p>
       </div>
-      {!elegido ? (
-        <>
-          <p className="text-2xl font-semibold text-center mb-4">¿Quién eres?</p>
-          {cargando && <p className="text-center text-blue-200">Cargando…</p>}
-          {!cargando && !ops.length && <p className="text-center text-blue-200 text-lg">Aún no hay operadores con PIN. Pídele a oficina que te dé de alta.</p>}
-          <div className="grid grid-cols-2 gap-3">
-            {ops.map(o => (
-              <button key={o.id} onClick={() => { setElegido(o); setPin('') }}
-                className="bg-white text-[#0b1f3a] rounded-2xl py-6 text-2xl font-bold active:scale-95 transition">{o.nombre}</button>
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="text-2xl font-semibold text-center">Hola, {elegido.nombre} 👋</p>
-          <p className="text-lg text-blue-200 text-center mb-5">Pon tu PIN</p>
-          <div className="flex justify-center gap-4 mb-3">
-            {[0, 1, 2, 3].map(i => <span key={i} className={`w-6 h-6 rounded-full border-2 border-white ${pin.length > i ? 'bg-white' : ''}`} />)}
-          </div>
-          <p className="text-center text-red-300 text-lg h-8">{error}</p>
-          <div className="grid grid-cols-3 gap-3">
-            {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'borrar'].map((d, i) => d === '' ? <span key={i} /> : (
-              <button key={i} onClick={() => teclear(d)}
-                className={`rounded-2xl py-5 text-3xl font-bold active:scale-95 transition ${d === 'borrar' ? 'bg-white/10 text-xl' : 'bg-white/15'}`}>
-                {d === 'borrar' ? '⌫ Borrar' : d}
-              </button>
-            ))}
-          </div>
-          <button onClick={() => setElegido(null)} className="w-full mt-6 py-4 text-lg text-blue-200">← No soy {elegido.nombre}</button>
-        </>
-      )}
+      <div className="grid grid-cols-3 gap-2.5 max-w-xs mx-auto">
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'borrar'].map((d, i) => d === '' ? <span key={i} /> : (
+          <button key={i} onClick={() => teclear(d)} aria-label={d === 'borrar' ? 'Borrar' : d}
+            className={`h-14 rounded-xl text-2xl font-semibold active:scale-95 transition ${d === 'borrar' ? 'text-base text-[#6B7A90]' : 'bg-white border border-[#E3E8EF] shadow-[0_1px_2px_rgba(16,24,40,.05)]'}`}>
+            {d === 'borrar' ? 'Borrar' : d}
+          </button>
+        ))}
+      </div>
     </Pantalla>
   )
 }
@@ -128,11 +199,12 @@ function Entrar({ supabase, onEntrar }: { supabase: any; onEntrar: (s: Sesion) =
 // ============================================================
 function etiquetaServicio(a: any) {
   const t = (a.tipo || '').toLowerCase()
-  if (t === 'tour') return `Tour ${a.destino || ''}`.trim()
+  const dest = (a.destino || '').toLowerCase().replace(/(^|\s)(\S)/g, (_: string, e: string, l: string) => e + l.toUpperCase())
+  if (t === 'tour') return `Tour ${dest}`.trim()
   if (t === 'renta') return 'Renta'
-  if (t === 'local') return 'Locales'
+  if (t === 'local') return 'Servicios locales'
   if (t === 'oficina') return 'Oficina'
-  return a.destino || a.tipo || 'Servicio'
+  return dest || a.tipo || 'Servicio'
 }
 function clienteDeNota(nota?: string) {
   const m = (nota || '').match(/Cliente:([^|]*)/i)
@@ -180,35 +252,37 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
 
   const fechaTxt = new Date(hoy + 'T12:00:00').toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })
   const fechaBonita = fechaTxt.charAt(0).toUpperCase() + fechaTxt.slice(1)
-  const saludo = new Date().getHours() < 12 ? 'Buenos días' : new Date().getHours() < 19 ? 'Buenas tardes' : 'Buenas noches'
+  const h = new Date().getHours()
+  const saludo = h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'
 
   if (revision) return (
     <Revision supabase={supabase} sesion={sesion} momento={revision.momento} grupo={revision.grupo} hoy={hoy}
       onCancelar={() => setRevision(null)} onTerminar={() => { setRevision(null); cargar() }} />
   )
 
-  return (
-    <Pantalla>
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-2xl font-bold">{saludo}, {sesion.nombre} 👋</p>
-          <p className="text-blue-200 text-lg">{fechaBonita}</p>
-        </div>
-        <button onClick={onSalir} className="text-blue-300 text-sm py-2 px-2">Salir</button>
-      </div>
+  const salirBtn = (
+    <button onClick={onSalir} className="flex items-center gap-2 text-sm text-[#6B7A90]">
+      <Iniciales nombre={sesion.nombre} chica /><span className="sr-only">Salir</span><Icono n="salir" className="w-4 h-4" />
+    </button>
+  )
 
-      {cargando && <p className="text-center text-xl text-blue-200 mt-16">Cargando tu día…</p>}
+  return (
+    <Pantalla barra={salirBtn}>
+      <p className="text-sm text-[#6B7A90]">{fechaBonita}</p>
+      <h1 className="text-2xl font-bold tracking-tight">{saludo}, {sesion.nombre}</h1>
+
+      {cargando && <p className="text-[#6B7A90] mt-10">Cargando tu día…</p>}
       {!cargando && errorCarga && (
-        <div className="mt-10 text-center">
-          <p className="text-xl">No se pudo cargar. Revisa tu internet.</p>
-          <button onClick={cargar} className="mt-4 bg-white text-[#0b1f3a] rounded-2xl px-8 py-4 text-xl font-bold">Reintentar</button>
+        <div className={`${TARJETA} p-5 mt-6 text-center`}>
+          <p className="font-medium">No se pudo cargar. Revisa tu internet.</p>
+          <button onClick={cargar} className={`${BTN_PRI} mt-4`}>Reintentar</button>
         </div>
       )}
       {!cargando && !errorCarga && !grupos.length && (
-        <div className="mt-16 text-center">
-          <div className="text-6xl">😊</div>
-          <p className="text-2xl mt-3">Hoy no tienes servicios asignados</p>
-          <button onClick={cargar} className="mt-6 text-blue-200 text-lg underline">Actualizar</button>
+        <div className={`${TARJETA} p-6 mt-6 text-center`}>
+          <p className="text-lg font-semibold">Hoy no tienes servicios asignados</p>
+          <p className="text-[#6B7A90] mt-1">Si crees que es un error, avisa a oficina.</p>
+          <button onClick={cargar} className={`${BTN_SEC} mt-4`}>Actualizar</button>
         </div>
       )}
 
@@ -217,59 +291,85 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
         const regreso = revs.find(r => r.momento === 'regreso' && r.unidad_id === g.unidadId)
         const practica = hoy < BLOQUEO_DESDE
         const sobreAbierto = !!salida || practica
+        const pasos = [
+          { t: 'Revisión de salida', ok: !!salida },
+          { t: 'Servicio', ok: !!salida && !!regreso },
+          { t: 'Entrega de unidad', ok: !!regreso },
+        ]
         return (
-          <div key={g.clave} className="mt-6">
-            <div className="bg-white text-[#0b1f3a] rounded-3xl p-5">
-              <p className="text-sm font-semibold text-gray-500">HOY</p>
-              <p className="text-2xl font-bold leading-tight">{g.asigs.map(etiquetaServicio).join(' + ')}</p>
-              <p className="text-xl mt-1">🚐 {g.unidad || 'Unidad por confirmar'}</p>
+          <section key={g.clave} className="mt-5">
+            <div className={`${TARJETA} p-4`}>
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#6B7A90]">Servicio de hoy</p>
+              <p className="text-xl font-bold leading-snug mt-0.5">{g.asigs.map(etiquetaServicio).join(' + ')}</p>
+              <div className="flex items-center gap-2 mt-2 text-[#1F3F66]">
+                <Icono n="camioneta" />
+                <span className="font-semibold">{g.unidad || 'Unidad por confirmar'}</span>
+              </div>
+
+              {/* Avance del día */}
+              <ol className="flex items-center mt-4">
+                {pasos.map((p, i) => (
+                  <li key={p.t} className="flex-1 flex items-center">
+                    <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${p.ok ? 'bg-[#1F3F66] text-white' : 'bg-[#E8EEF6] text-[#6B7A90]'}`}>
+                      {p.ok ? <Icono n="palomita" className="w-3.5 h-3.5" grosor={3} /> : i + 1}
+                    </span>
+                    <span className={`ml-1.5 text-xs leading-tight ${p.ok ? 'text-[#14213D] font-medium' : 'text-[#6B7A90]'}`}>{p.t}</span>
+                    {i < pasos.length - 1 && <span className="flex-1 h-px bg-[#E3E8EF] mx-2" />}
+                  </li>
+                ))}
+              </ol>
 
               {!salida && (
-                <>
+                <div className="mt-4">
                   <button onClick={() => setRevision({ momento: 'salida', grupo: g })} disabled={!g.unidadId}
-                    className="w-full mt-5 bg-green-600 text-white rounded-2xl py-6 text-2xl font-bold active:scale-95 transition disabled:opacity-40">
-                    📸 EMPEZAR REVISIÓN
+                    className={`${BTN_PRI} flex items-center justify-center gap-2`}>
+                    <Icono n="camara" /> Iniciar revisión de salida
                   </button>
-                  <button onClick={() => setOmitir({ momento: 'salida', grupo: g })} className="w-full mt-3 py-2 text-gray-500 underline">
+                  <button onClick={() => setOmitir({ momento: 'salida', grupo: g })} className="w-full mt-2 py-2 text-sm text-[#6B7A90] underline underline-offset-2">
                     No pude hacer la revisión
                   </button>
-                </>
+                </div>
               )}
               {salida && !regreso && (
-                <p className="mt-4 text-green-700 font-semibold text-lg">✅ Revisión de salida hecha {salida.omitida ? '(sin fotos)' : ''}</p>
+                <p className="mt-4 flex items-center gap-2 text-sm text-[#1B7A43] font-medium">
+                  <Icono n="palomita" className="w-4 h-4" grosor={2.5} /> Revisión de salida enviada{salida.omitida ? ' (sin fotos)' : ''}
+                </p>
               )}
-              {regreso && <p className="mt-4 text-green-700 font-semibold text-lg">✅ Unidad entregada. ¡Gracias!</p>}
+              {regreso && (
+                <p className="mt-4 flex items-center gap-2 text-sm text-[#1B7A43] font-medium">
+                  <Icono n="palomita" className="w-4 h-4" grosor={2.5} /> Unidad entregada. Gracias.
+                </p>
+              )}
             </div>
 
             {!sobreAbierto && (
-              <div className="mt-3 rounded-3xl border-2 border-dashed border-white/30 p-6 text-center">
-                <div className="text-4xl">🔒</div>
-                <p className="text-xl mt-2">Tu sobre se abre al terminar la revisión</p>
+              <div className="mt-3 rounded-2xl border border-dashed border-[#C9D3E0] bg-white/60 p-5 flex items-center gap-3 text-[#6B7A90]">
+                <Icono n="candado" className="w-6 h-6 shrink-0" />
+                <p>Tu sobre se abre al terminar la revisión de salida.</p>
               </div>
             )}
 
             {sobreAbierto && (
               <>
                 {!salida && practica && (
-                  <p className="mt-3 bg-yellow-400 text-[#0b1f3a] rounded-2xl px-4 py-3 font-semibold">
-                    Semana de práctica: a partir del {new Date(BLOQUEO_DESDE + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })} el sobre se abre solo con la revisión.
+                  <p className="mt-3 rounded-xl bg-[#FFF7E6] border border-[#F5D9A3] text-[#7A5200] px-4 py-3 text-sm">
+                    Periodo de práctica: a partir del {new Date(BLOQUEO_DESDE + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })} el sobre solo se abre con la revisión hecha.
                   </p>
                 )}
                 {g.asigs.map((a: any) => <Sobre key={a.id} a={a} manifiesto={mans.find(m => m.asignacion_id === a.id)} operador={sesion.nombre} unidad={g.unidad} />)}
                 {salida && !regreso && (
-                  <>
-                    <button onClick={() => setRevision({ momento: 'regreso', grupo: g })}
-                      className="w-full mt-4 bg-blue-500 text-white rounded-2xl py-6 text-2xl font-bold active:scale-95 transition">
-                      🏁 YA REGRESÉ · ENTREGAR UNIDAD
+                  <div className="mt-4">
+                    <button onClick={() => setRevision({ momento: 'regreso', grupo: g })} className={`${BTN_PRI} flex items-center justify-center gap-2`}>
+                      <Icono n="camioneta" /> Entregar unidad
                     </button>
-                    <button onClick={() => setOmitir({ momento: 'regreso', grupo: g })} className="w-full mt-2 py-2 text-blue-200 underline">
+                    <button onClick={() => setOmitir({ momento: 'regreso', grupo: g })} className="w-full mt-2 py-2 text-sm text-[#6B7A90] underline underline-offset-2">
                       No pude hacer la revisión de regreso
                     </button>
-                  </>
+                  </div>
                 )}
               </>
             )}
-          </div>
+          </section>
         )
       })}
 
@@ -279,72 +379,91 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
   )
 }
 
+// ------------------------------------------------------------
+// SOBRE
+// ------------------------------------------------------------
+function Fila({ icono, titulo, valor, fuerte }: { icono: string; titulo: string; valor: string; fuerte?: boolean }) {
+  return (
+    <div className="flex items-start gap-3 py-2.5">
+      <Icono n={icono} className="w-5 h-5 text-[#1F3F66] mt-0.5 shrink-0" />
+      <div className="min-w-0">
+        <p className="text-xs text-[#6B7A90]">{titulo}</p>
+        <p className={`${fuerte ? 'text-xl font-bold' : 'font-semibold'} leading-snug break-words`}>{valor}</p>
+      </div>
+    </div>
+  )
+}
+
 function Sobre({ a, manifiesto, operador, unidad }: { a: any; manifiesto?: any; operador: string; unidad: string }) {
   const cliente = clienteDeNota(a.nota)
   const nota = notaLimpia(a.nota)
   const pasajeros: Pasajero[] = [...(manifiesto?.pasajeros || [])].sort((x, y) => (x.pickup || '').localeCompare(y.pickup || ''))
   const tour = manifiesto?.tour || etiquetaServicio(a)
-  if (pasajeros.length) return (
-    <div className="mt-3 bg-white/10 rounded-3xl p-4">
-      <p className="text-sm font-semibold text-blue-200">✉️ TU SOBRE</p>
-      <p className="text-2xl font-bold leading-tight">{tour}</p>
-      <p className="text-blue-100 text-lg">👥 {pasajeros.reduce((t, p) => t + totalPax(p.pax), 0)} pasajeros · {pasajeros.length} recolecciones</p>
-      {nota && <p className="mt-2 text-lg">📝 {nota}</p>}
-      <div className="space-y-3 mt-4">
-        {pasajeros.map((p, i) => {
-          const pagado = estaPagado(p.saldo)
-          const tel = telefonoLlamada(p.telefono)
-          return (
-            <div key={i} className="bg-white text-[#0b1f3a] rounded-2xl p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-3xl font-bold text-blue-700 leading-none">{p.pickup || '—'}</p>
-                  <p className="text-xl font-bold mt-2 leading-tight">{p.nombre}</p>
-                  <p className="text-lg">📍 {p.hotel}</p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-lg font-semibold">👥 {totalPax(p.pax) || p.pax}</p>
-                  <p className={`mt-1 text-sm font-bold px-2 py-1 rounded-lg ${pagado ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+  const totalPersonas = pasajeros.reduce((t, p) => t + totalPax(p.pax), 0)
+
+  return (
+    <div className={`${TARJETA} mt-3 overflow-hidden`}>
+      <div className="bg-[#1F3F66] text-white px-4 py-3 flex items-center gap-2">
+        <Icono n="documento" />
+        <div className="min-w-0">
+          <p className="text-xs uppercase tracking-wide text-white/70">Tu sobre</p>
+          <p className="font-semibold leading-tight truncate">{tour}</p>
+        </div>
+        {!!pasajeros.length && <span className="ml-auto text-sm text-white/80 shrink-0">{totalPersonas} pax</span>}
+      </div>
+
+      {!pasajeros.length && (
+        <div className="px-4 py-1 divide-y divide-[#EEF1F5]">
+          {cliente && <Fila icono="personas" titulo="Cliente" valor={cliente} />}
+          {a.hora_inicio && <Fila icono="reloj" titulo="Hora de recolección" valor={a.hora_inicio} fuerte />}
+          {a.lugar_inicio && <Fila icono="pin" titulo="Lugar" valor={a.lugar_inicio} />}
+          {a.hora_fin && <Fila icono="reloj" titulo="Termina" valor={a.hora_fin} />}
+          {!!a.pax && <Fila icono="personas" titulo="Pasajeros" valor={String(a.pax)} />}
+          {nota && <Fila icono="documento" titulo="Notas" valor={nota} />}
+        </div>
+      )}
+
+      {!!pasajeros.length && (
+        <div className="divide-y divide-[#EEF1F5]">
+          {nota && <p className="px-4 py-3 text-sm bg-[#F5F7FA]"><b>Notas:</b> {nota}</p>}
+          {pasajeros.map((p, i) => {
+            const pagado = estaPagado(p.saldo)
+            return (
+              <div key={i} className="px-4 py-3.5">
+                <div className="flex gap-3">
+                  <div className="w-14 shrink-0">
+                    <p className="text-lg font-bold text-[#1F3F66] leading-none">{p.pickup || '—'}</p>
+                    <p className="text-xs text-[#6B7A90] mt-1">{totalPax(p.pax) || p.pax} pax</p>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold leading-snug">{p.nombre}</p>
+                    <p className="text-sm text-[#4A5A70] flex items-center gap-1 mt-0.5"><Icono n="pin" className="w-4 h-4 shrink-0" /> <span className="truncate">{p.hotel}</span></p>
+                  </div>
+                  <span className={`self-start text-[11px] font-bold px-2 py-1 rounded-md shrink-0 ${pagado ? 'bg-[#E7F5EC] text-[#1B7A43]' : 'bg-[#FDECEC] text-[#B3191F]'}`}>
                     {pagado ? 'PAGADO' : `COBRAR ${p.saldo}`}
-                  </p>
+                  </span>
                 </div>
+                {p.telefono && (
+                  <div className="grid grid-cols-3 gap-2 mt-3">
+                    <a href={`tel:${telefonoLlamada(p.telefono)}`}
+                      className="h-10 rounded-lg border border-[#C9D3E0] text-[#1F3F66] text-sm font-semibold flex items-center justify-center gap-1.5 active:bg-[#F5F7FA]">
+                      <Icono n="telefono" className="w-4 h-4" /> Llamar
+                    </a>
+                    <a href={linkWhatsApp(p.telefono, mensajeVoyLlegando(p, { operador, tour }))} target="_blank" rel="noreferrer"
+                      className="h-10 rounded-lg bg-[#1F3F66] text-white text-sm font-semibold flex items-center justify-center gap-1.5 active:opacity-90">
+                      <Icono n="mensaje" className="w-4 h-4" /> Voy llegando
+                    </a>
+                    <a href={linkWhatsApp(p.telefono, mensajeYaLlegue(p, { unidad }))} target="_blank" rel="noreferrer"
+                      className="h-10 rounded-lg border border-[#1F3F66] text-[#1F3F66] text-sm font-semibold flex items-center justify-center gap-1.5 active:bg-[#F5F7FA]">
+                      <Icono n="palomita" className="w-4 h-4" grosor={2.4} /> Ya llegué
+                    </a>
+                  </div>
+                )}
               </div>
-              {p.telefono && <p className="text-gray-500 mt-1">{p.telefono}</p>}
-              {p.telefono && (
-                <div className="grid grid-cols-3 gap-2 mt-3">
-                  <a href={`tel:${tel}`} className="bg-gray-200 rounded-xl py-3 text-center font-bold active:scale-95 transition">📞<span className="block text-sm">Llamar</span></a>
-                  <a href={linkWhatsApp(p.telefono, mensajeVoyLlegando(p, { operador, tour }))} target="_blank" rel="noreferrer"
-                    className="bg-green-600 text-white rounded-xl py-3 text-center font-bold active:scale-95 transition">💬<span className="block text-sm">Voy llegando</span></a>
-                  <a href={linkWhatsApp(p.telefono, mensajeYaLlegue(p, { unidad }))} target="_blank" rel="noreferrer"
-                    className="bg-blue-600 text-white rounded-xl py-3 text-center font-bold active:scale-95 transition">✅<span className="block text-sm">Ya llegué</span></a>
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-  return (
-    <div className="mt-3 bg-white/10 rounded-3xl p-5 space-y-3">
-      <p className="text-sm font-semibold text-blue-200">✉️ TU SOBRE · {etiquetaServicio(a).toUpperCase()}</p>
-      {cliente && <Dato icono="👤" titulo="Cliente" valor={cliente} />}
-      {a.hora_inicio && <Dato icono="🕐" titulo="Hora de recolección" valor={a.hora_inicio} grande />}
-      {a.lugar_inicio && <Dato icono="📍" titulo="Dónde" valor={a.lugar_inicio} />}
-      {a.hora_fin && <Dato icono="🏁" titulo="Termina" valor={a.hora_fin} />}
-      {!!a.pax && <Dato icono="👥" titulo="Pasajeros" valor={String(a.pax)} />}
-      {nota && <Dato icono="📝" titulo="Notas" valor={nota} />}
-    </div>
-  )
-}
-function Dato({ icono, titulo, valor, grande }: { icono: string; titulo: string; valor: string; grande?: boolean }) {
-  return (
-    <div className="flex gap-3 items-start">
-      <span className="text-2xl">{icono}</span>
-      <div>
-        <p className="text-sm text-blue-200">{titulo}</p>
-        <p className={`${grande ? 'text-3xl' : 'text-xl'} font-semibold leading-tight`}>{valor}</p>
-      </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
@@ -366,18 +485,21 @@ function Omitir({ supabase, sesion, hoy, momento, grupo, onCerrar, onListo }: an
     onListo()
   }
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-end z-50" onClick={onCerrar}>
-      <div className="bg-white text-[#0b1f3a] w-full max-w-md mx-auto rounded-t-3xl p-5 pb-8" onClick={e => e.stopPropagation()}>
-        <p className="text-2xl font-bold mb-1">¿Qué pasó?</p>
-        <p className="text-gray-500 mb-4">Toca una opción</p>
-        <div className="space-y-3">
+    <div className="fixed inset-0 bg-[#14213D]/50 flex items-end z-50" onClick={onCerrar}>
+      <div className="bg-white w-full max-w-md mx-auto rounded-t-2xl p-5 pb-8" onClick={e => e.stopPropagation()}>
+        <div className="w-10 h-1 rounded-full bg-[#D5DCE6] mx-auto mb-4" />
+        <p className="text-lg font-bold">¿Por qué no pudiste hacer la revisión?</p>
+        <p className="text-sm text-[#6B7A90] mb-4">Quedará registrado.</p>
+        <div className={`${TARJETA} divide-y divide-[#EEF1F5] overflow-hidden`}>
           {MOTIVOS_OMISION.map(m => (
             <button key={m} disabled={guardando} onClick={() => elegir(m)}
-              className="w-full bg-gray-100 rounded-2xl py-5 text-xl font-semibold active:scale-95 transition disabled:opacity-50">{m}</button>
+              className="w-full text-left px-4 py-3.5 font-medium flex items-center justify-between active:bg-[#F5F7FA] disabled:opacity-50">
+              {m}<Icono n="derecha" className="w-4 h-4 text-[#9AA7B8]" />
+            </button>
           ))}
         </div>
-        {error && <p className="text-red-600 mt-3">{error}</p>}
-        <button onClick={onCerrar} className="w-full mt-4 py-3 text-lg text-gray-500">Cancelar</button>
+        {error && <p className="text-[#D9272D] text-sm mt-3">{error}</p>}
+        <button onClick={onCerrar} className={`${BTN_SEC} mt-4`}>Cancelar</button>
       </div>
     </div>
   )
@@ -393,7 +515,7 @@ function Revision({ supabase, sesion, momento, grupo, hoy, onCancelar, onTermina
   onCancelar: () => void; onTerminar: () => void
 }) {
   const esSalida = momento === 'salida'
-  const pasos: string[] = [...FOTOS.map(f => 'foto:' + f.clave), ...(esSalida ? ['aceite', 'anticongelante', 'gasolina'] : []), 'km', 'todo_bien']
+  const pasos: string[] = ['fotos', ...(esSalida ? ['aceite', 'anticongelante', 'gasolina'] : []), 'km', 'todo_bien']
   const claveBorrador = `tt-revision-${hoy}-${grupo.unidadId}-${momento}`
   const borrador = useRef<any>(leerLocal(claveBorrador) || {})
 
@@ -403,9 +525,9 @@ function Revision({ supabase, sesion, momento, grupo, hoy, onCancelar, onTermina
     for (const [lado, ruta] of Object.entries(borrador.current.fotos || {})) f[lado] = { vista: '', ruta: ruta as string, estado: 'ok' }
     return f
   })
-  const [aceite, setAceite] = useState<string>(borrador.current.aceite || '')
-  const [anticongelante, setAnticongelante] = useState<string>(borrador.current.anticongelante || '')
-  const [gasolina, setGasolina] = useState<string>(borrador.current.gasolina || '')
+  const [niveles, setNiveles] = useState<Record<string, string>>({
+    aceite: borrador.current.aceite || '', anticongelante: borrador.current.anticongelante || '', gasolina: borrador.current.gasolina || '',
+  })
   const [km, setKm] = useState<string>(borrador.current.km || '')
   const [ultimoKm, setUltimoKm] = useState<number | null>(null)
   const [avisoKm, setAvisoKm] = useState('')
@@ -414,19 +536,17 @@ function Revision({ supabase, sesion, momento, grupo, hoy, onCancelar, onTermina
   const [error, setError] = useState('')
   const [hecho, setHecho] = useState(false)
   const subidas = useRef<Record<string, Promise<void>>>({})
-  const inputFoto = useRef<HTMLInputElement>(null)
 
   // Si cerró la app a la mitad, retoma en el primer paso que falte
   useEffect(() => {
     const b = borrador.current
     const i = pasos.findIndex(p => {
-      if (p.startsWith('foto:')) return !b.fotos?.[p.slice(5)]
+      if (p === 'fotos') return FOTOS.some(f => !b.fotos?.[f.clave])
       if (p === 'km') return !b.km
       if (p === 'todo_bien') return true
       return !b[p]
     })
     if (i > 0) setPaso(i)
-    // Último kilometraje conocido de la unidad
     supabase.from('kilometraje_unidades').select('kilometraje').eq('unidad_id', grupo.unidadId)
       .order('created_at', { ascending: false }).limit(1).then(({ data }: any) => {
         const k = data?.[0]?.kilometraje
@@ -452,26 +572,24 @@ function Revision({ supabase, sesion, momento, grupo, hoy, onCancelar, onTermina
     subidas.current[lado] = p
   }
 
-  async function alTomarFoto(e: React.ChangeEvent<HTMLInputElement>, lado: string) {
-    const archivo = e.target.files?.[0]
-    e.target.value = ''
-    if (!archivo) return
-    const blob = await comprimirFoto(archivo)
-    const vista = URL.createObjectURL(blob)
-    setFotos(f => ({ ...f, [lado]: { vista, blob, estado: 'subiendo' } }))
+  function nuevaFoto(lado: string, blob: Blob) {
+    // Si repite una foto, la anterior deja de contar
+    if (borrador.current.fotos?.[lado]) {
+      const f = { ...borrador.current.fotos }; delete f[lado]; guardarBorrador({ fotos: f })
+    }
+    setFotos(f => ({ ...f, [lado]: { vista: URL.createObjectURL(blob), blob, estado: 'subiendo' } }))
     subirFoto(lado, blob)
-    setPaso(p => p + 1)  // pasa sola a la siguiente
   }
 
   function siguiente() { setAvisoKm(''); setPaso(p => p + 1) }
-  function atras() { setAvisoKm(''); setMalo(false); if (paso === 0) onCancelar(); else setPaso(p => p - 1) }
+  function atras() { setAvisoKm(''); setMalo(false); setError(''); if (paso === 0) onCancelar(); else setPaso(p => p - 1) }
 
   function confirmarKm() {
     const n = parseInt(km.replace(/\D/g, ''), 10)
-    if (!n) { setAvisoKm('Escribe el kilometraje'); return }
+    if (!n) { setAvisoKm('Escribe el kilometraje.'); return }
     if (!avisoKm && ultimoKm) {
-      if (n < ultimoKm) { setAvisoKm(`Es menos que el último registrado (${ultimoKm.toLocaleString('es-MX')}). Revisa el número. Si está bien, toca SIGUIENTE otra vez.`); return }
-      if (n - ultimoKm > 1500) { setAvisoKm(`Son ${(n - ultimoKm).toLocaleString('es-MX')} km más que el último registro. Revisa el número. Si está bien, toca SIGUIENTE otra vez.`); return }
+      if (n < ultimoKm) { setAvisoKm(`Es menor al último registro (${ultimoKm.toLocaleString('es-MX')} km). Revisa el número; si está bien, toca Continuar otra vez.`); return }
+      if (n - ultimoKm > 1500) { setAvisoKm(`Son ${(n - ultimoKm).toLocaleString('es-MX')} km más que el último registro. Revisa el número; si está bien, toca Continuar otra vez.`); return }
     }
     guardarBorrador({ km: String(n) })
     siguiente()
@@ -479,214 +597,370 @@ function Revision({ supabase, sesion, momento, grupo, hoy, onCancelar, onTermina
 
   async function enviar(todoBien: boolean, audio?: Blob | null, nota?: string) {
     setError('')
-    // 1) Esperar las fotos; reintentar las que fallaron
     setEnviando('Subiendo fotos…')
+    for (const f of FOTOS) await subidas.current[f.clave]?.catch(() => {})
     for (const f of FOTOS) {
-      await subidas.current[f.clave]?.catch(() => {})
-    }
-    let fallidas = 0
-    for (const f of FOTOS) {
-      if (borrador.current.fotos?.[f.clave]) continue   // ya subida
+      if (borrador.current.fotos?.[f.clave]) continue
       const ef = fotos[f.clave]
-      if (ef?.blob) {
-        subirFoto(f.clave, ef.blob)
-        await subidas.current[f.clave]?.catch(() => {})
-      }
+      if (ef?.blob) { subirFoto(f.clave, ef.blob); await subidas.current[f.clave]?.catch(() => {}) }
     }
     const rutas: Record<string, string> = { ...(borrador.current.fotos || {}) }
-    for (const f of FOTOS) if (!rutas[f.clave]) fallidas++
-    if (fallidas) { setEnviando(''); setError(`No se subieron ${fallidas} foto(s). Revisa tu internet y toca "Intentar de nuevo".`); return }
+    const fallidas = FOTOS.filter(f => !rutas[f.clave]).length
+    if (fallidas) { setEnviando(''); setError(`No se subieron ${fallidas} foto(s). Revisa tu internet e intenta de nuevo.`); return }
 
-    // 2) Audio, si hay
     let rutaAudio: string | null = null
     if (audio) {
-      setEnviando('Subiendo tu audio…')
+      setEnviando('Subiendo nota de voz…')
       const ext = audio.type.includes('mp4') ? 'm4a' : audio.type.includes('ogg') ? 'ogg' : 'webm'
       try {
         rutaAudio = await subirArchivo(supabase, `${hoy}/${slug(grupo.unidad)}/${momento}-${Date.now()}-${slug(sesion.nombre)}-audio.${ext}`, audio, audio.type || 'audio/webm')
-      } catch { setEnviando(''); setError('No se subió el audio. Revisa tu internet e intenta de nuevo.'); return }
+      } catch { setEnviando(''); setError('No se subió la nota de voz. Revisa tu internet e intenta de nuevo.'); return }
     }
 
-    // 3) Guardar la revisión
     setEnviando('Guardando…')
     const kmNum = parseInt(borrador.current.km || km, 10) || null
     const { error } = await supabase.from('revisiones_unidad').insert({
       fecha: hoy, momento, operador_id: sesion.id, unidad_id: grupo.unidadId, asignacion_id: grupo.asigs[0]?.id || null,
-      fotos: rutas, aceite: esSalida ? aceite : null, anticongelante: esSalida ? anticongelante : null,
-      gasolina: esSalida ? gasolina : null, kilometraje: kmNum, todo_bien: todoBien,
-      audio: rutaAudio, nota: nota || null,
+      fotos: rutas,
+      aceite: esSalida ? niveles.aceite : null, anticongelante: esSalida ? niveles.anticongelante : null, gasolina: esSalida ? niveles.gasolina : null,
+      kilometraje: kmNum, todo_bien: todoBien, audio: rutaAudio, nota: nota || null,
     })
     if (error) { setEnviando(''); setError('No se pudo guardar. Revisa tu internet e intenta de nuevo.'); return }
     if (kmNum) {
       await supabase.from('kilometraje_unidades').insert({
-        unidad_id: grupo.unidadId, kilometraje: kmNum, fecha: hoy,
-        notas: `Revisión de ${momento} · ${sesion.nombre}`,
+        unidad_id: grupo.unidadId, kilometraje: kmNum, fecha: hoy, notas: `Revisión de ${momento} · ${sesion.nombre}`,
       })
     }
     borrarLocal(claveBorrador)
     setEnviando(''); setHecho(true)
-    setTimeout(onTerminar, 2200)
+    setTimeout(onTerminar, 1800)
   }
 
   if (hecho) return (
     <Pantalla>
-      <div className="text-center mt-32">
-        <div className="text-8xl">✅</div>
-        <p className="text-3xl font-bold mt-4">¡Listo, gracias!</p>
-        <p className="text-xl text-blue-200 mt-2">{esSalida ? 'Ya puedes ver tu sobre' : 'Unidad entregada'}</p>
+      <div className="text-center mt-20">
+        <span className="w-16 h-16 rounded-full bg-[#E7F5EC] text-[#1B7A43] inline-flex items-center justify-center">
+          <Icono n="palomita" className="w-8 h-8" grosor={2.5} />
+        </span>
+        <p className="text-2xl font-bold mt-4">Revisión enviada</p>
+        <p className="text-[#6B7A90] mt-1">{esSalida ? 'Ya puedes ver tu sobre.' : 'Unidad entregada. Gracias.'}</p>
       </div>
     </Pantalla>
   )
 
   const actual = pasos[paso]
-  const total = pasos.length
+  const titulos: Record<string, string> = { fotos: 'Fotos de la unidad', aceite: 'Nivel de aceite', anticongelante: 'Nivel de anticongelante', gasolina: 'Nivel de gasolina', km: 'Kilometraje', todo_bien: 'Estado de la unidad' }
 
   return (
-    <Pantalla>
-      {/* Encabezado: atrás + avance */}
-      <div className="flex items-center justify-between mb-3">
-        <button onClick={atras} className="bg-white/15 rounded-2xl px-5 py-3 text-lg font-semibold">← Atrás</button>
-        <p className="text-blue-200 text-lg">{esSalida ? 'Salida' : 'Regreso'} · {grupo.unidad}</p>
-      </div>
-      <div className="flex gap-1 mb-6">
-        {pasos.map((_, i) => <span key={i} className={`h-2 flex-1 rounded-full ${i <= paso ? 'bg-green-500' : 'bg-white/20'}`} />)}
-      </div>
-
-      {/* FOTOS */}
-      {actual?.startsWith('foto:') && (() => {
-        const lado = actual.slice(5) as LadoFoto
-        const info = FOTOS.find(f => f.clave === lado)!
-        const n = FOTOS.findIndex(f => f.clave === lado) + 1
-        const ya = fotos[lado]
-        return (
-          <div className="text-center">
-            <p className="text-xl text-blue-200">Foto {n} de {FOTOS.length}</p>
-            <p className="text-3xl font-bold mt-1">{info.titulo}</p>
-            <DibujoCamioneta lado={lado} />
-            <p className="text-lg text-blue-100 mb-5">{info.ayuda}</p>
-            {ya?.vista && <img src={ya.vista} alt="" className="w-full rounded-2xl mb-4 max-h-56 object-cover" />}
-            {ya && !ya.vista && <p className="text-green-300 text-lg mb-4">✅ Esta foto ya está guardada</p>}
-            <input ref={inputFoto} type="file" accept="image/*" capture="environment" className="hidden" onChange={e => alTomarFoto(e, lado)} />
-            <button onClick={() => inputFoto.current?.click()}
-              className="w-full bg-green-600 rounded-2xl py-7 text-3xl font-bold active:scale-95 transition">
-              📷 {ya ? 'TOMAR OTRA' : 'TOMAR FOTO'}
-            </button>
-            {ya && <button onClick={siguiente} className="w-full mt-3 bg-white/15 rounded-2xl py-5 text-xl font-semibold">Siguiente →</button>}
-          </div>
-        )
-      })()}
-
-      {/* NIVELES */}
-      {(actual === 'aceite' || actual === 'anticongelante') && (
-        <div className="text-center">
-          <div className="text-6xl">{actual === 'aceite' ? '🛢️' : '💧'}</div>
-          <p className="text-3xl font-bold mt-2">{actual === 'aceite' ? 'Aceite' : 'Anticongelante'}</p>
-          <p className="text-lg text-blue-100 mb-6">{actual === 'aceite' ? 'Revisa la bayoneta' : 'Revisa el depósito'}. ¿Cómo está?</p>
-          <div className="space-y-4">
-            {NIVELES.map(nv => {
-              const sel = (actual === 'aceite' ? aceite : anticongelante) === nv.valor
-              return (
-                <button key={nv.valor} onClick={() => {
-                  if (actual === 'aceite') setAceite(nv.valor); else setAnticongelante(nv.valor)
-                  guardarBorrador({ [actual]: nv.valor }); siguiente()
-                }} className={`w-full ${nv.color} rounded-2xl py-6 text-3xl font-bold active:scale-95 transition ${sel ? 'ring-4 ring-white' : ''}`}>
-                  {nv.texto}
-                </button>
-              )
-            })}
-          </div>
+    <Pantalla barra={<span className="text-sm text-[#6B7A90]">{esSalida ? 'Salida' : 'Regreso'} · {grupo.unidad}</span>}>
+      {/* Encabezado del paso */}
+      <div className="flex items-center gap-3 mb-1">
+        <button onClick={atras} aria-label="Atrás" className="w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-[#1F3F66] active:bg-[#E8EEF6]">
+          <Icono n="flecha" className="w-6 h-6" />
+        </button>
+        <div className="flex-1">
+          <p className="text-xs text-[#6B7A90]">Paso {paso + 1} de {pasos.length}</p>
+          <p className="text-lg font-bold leading-tight">{titulos[actual]}</p>
         </div>
+      </div>
+      <div className="h-1.5 rounded-full bg-[#E3E8EF] overflow-hidden mb-5">
+        <div className="h-full bg-[#1F3F66] transition-all duration-300" style={{ width: `${((paso + 1) / pasos.length) * 100}%` }} />
+      </div>
+
+      {actual === 'fotos' && (
+        <Camara fotos={fotos} onFoto={nuevaFoto} onListo={siguiente} />
       )}
 
-      {/* GASOLINA */}
-      {actual === 'gasolina' && (
-        <div className="text-center">
-          <div className="text-6xl">⛽</div>
-          <p className="text-3xl font-bold mt-2">Gasolina</p>
-          <p className="text-lg text-blue-100 mb-6">¿Cuánto marca?</p>
-          <div className="grid grid-cols-2 gap-4">
-            {GASOLINA.map((g, i) => (
-              <button key={g} onClick={() => { setGasolina(g); guardarBorrador({ gasolina: g }); siguiente() }}
-                className={`rounded-2xl py-6 font-bold active:scale-95 transition ${['bg-red-600', 'bg-yellow-500', 'bg-lime-600', 'bg-green-600'][i]} ${gasolina === g ? 'ring-4 ring-white' : ''}`}>
-                <span className="block text-3xl">{g === 'lleno' ? 'Lleno' : g}</span>
-                <span className="flex justify-center gap-1 mt-2">{[0, 1, 2, 3].map(k => <span key={k} className={`w-4 h-6 rounded ${k <= i ? 'bg-white' : 'bg-white/30'}`} />)}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+      {(actual === 'aceite' || actual === 'anticongelante' || actual === 'gasolina') && (
+        <Medidor
+          key={actual}
+          opciones={actual === 'gasolina' ? GASOLINA : NIVELES}
+          valor={niveles[actual]}
+          ayuda={actual === 'aceite' ? 'Saca la bayoneta, límpiala y revisa hasta dónde llega.' : actual === 'anticongelante' ? 'Revisa el depósito con el motor frío.' : 'Revisa la aguja del tablero.'}
+          onCambio={v => { setNiveles(n => ({ ...n, [actual]: v })); guardarBorrador({ [actual]: v }) }}
+          onContinuar={siguiente}
+        />
       )}
 
-      {/* KILOMETRAJE */}
       {actual === 'km' && (
-        <div className="text-center">
-          <div className="text-6xl">🔢</div>
-          <p className="text-3xl font-bold mt-2">Kilometraje</p>
-          <p className="text-lg text-blue-100 mb-5">{ultimoKm ? 'Ya está el último registrado: corrige solo lo que cambió' : 'Escribe lo que marca el tablero'}</p>
-          <input inputMode="numeric" pattern="[0-9]*" value={km}
-            onChange={e => { setKm(e.target.value.replace(/\D/g, '').slice(0, 7)); setAvisoKm('') }}
-            className="w-full bg-white text-[#0b1f3a] rounded-2xl py-5 text-5xl font-bold text-center tracking-wider" />
-          <p className="text-blue-200 mt-2">kilómetros</p>
-          {avisoKm && <p className="mt-4 bg-yellow-400 text-[#0b1f3a] rounded-2xl p-4 text-lg font-semibold">{avisoKm}</p>}
-          <button onClick={confirmarKm} className="w-full mt-6 bg-green-600 rounded-2xl py-6 text-2xl font-bold active:scale-95 transition">SIGUIENTE →</button>
+        <div>
+          <p className="text-[#4A5A70] mb-4">{ultimoKm ? 'Aparece el último kilometraje registrado. Corrige solo lo que cambió.' : 'Escribe lo que marca el tablero.'}</p>
+          <div className={`${TARJETA} px-4 py-3 flex items-baseline gap-2 focus-within:border-[#1F3F66]`}>
+            <input inputMode="numeric" pattern="[0-9]*" value={km} aria-label="Kilometraje"
+              onChange={e => { setKm(e.target.value.replace(/\D/g, '').slice(0, 7)); setAvisoKm('') }}
+              className="flex-1 min-w-0 text-4xl font-bold tracking-wide outline-none bg-transparent" />
+            <span className="text-[#6B7A90] font-medium">km</span>
+          </div>
+          {ultimoKm && <p className="text-sm text-[#6B7A90] mt-2">Último registro: {ultimoKm.toLocaleString('es-MX')} km</p>}
+          {avisoKm && <p className="mt-4 rounded-xl bg-[#FFF7E6] border border-[#F5D9A3] text-[#7A5200] px-4 py-3 text-sm">{avisoKm}</p>}
+          <button onClick={confirmarKm} className={`${BTN_PRI} mt-6`}>Continuar</button>
         </div>
       )}
 
-      {/* ¿TODO BIEN? */}
-      {actual === 'todo_bien' && !malo && !enviando && (
-        <div className="text-center">
-          <p className="text-3xl font-bold mt-4">¿Todo bien con la camioneta?</p>
-          <p className="text-lg text-blue-100 mb-8">Golpes nuevos, ruidos, fallas, luces…</p>
-          <button onClick={() => enviar(true)} className="w-full bg-green-600 rounded-2xl py-8 text-4xl font-bold active:scale-95 transition">✅ Sí</button>
-          <button onClick={() => setMalo(true)} className="w-full mt-4 bg-yellow-500 text-[#0b1f3a] rounded-2xl py-8 text-4xl font-bold active:scale-95 transition">⚠️ No</button>
+      {actual === 'todo_bien' && !malo && !enviando && !error && (
+        <div>
+          <p className="text-xl font-bold">¿La unidad está bien?</p>
+          <p className="text-[#4A5A70] mb-6">Golpes nuevos, ruidos, fallas, luces o testigos encendidos.</p>
+          <button onClick={() => enviar(true)} className={`${BTN_PRI} flex items-center justify-center gap-2`}>
+            <Icono n="palomita" grosor={2.4} /> Sí, todo está bien
+          </button>
+          <button onClick={() => setMalo(true)} className={`${BTN} mt-3 bg-white text-[#B3191F] border border-[#F1B9BB] flex items-center justify-center gap-2`}>
+            <Icono n="alerta" /> No, quiero reportar algo
+          </button>
         </div>
       )}
-      {actual === 'todo_bien' && malo && !enviando && (
+      {actual === 'todo_bien' && malo && !enviando && !error && (
         <NotaDeVoz onEnviar={(audio, nota) => enviar(false, audio, nota)} />
       )}
 
       {enviando && (
-        <div className="text-center mt-20">
-          <div className="text-6xl animate-pulse">⏳</div>
-          <p className="text-2xl mt-4">{enviando}</p>
-          <p className="text-blue-200 mt-2">No cierres la app</p>
+        <div className="text-center mt-14">
+          <span className="inline-block w-10 h-10 rounded-full border-4 border-[#E3E8EF] border-t-[#1F3F66] animate-spin" />
+          <p className="text-lg font-semibold mt-4">{enviando}</p>
+          <p className="text-sm text-[#6B7A90] mt-1">No cierres la app.</p>
         </div>
       )}
       {error && !enviando && (
-        <div className="mt-6 bg-red-600 rounded-2xl p-5 text-center">
-          <p className="text-xl">{error}</p>
-          <button onClick={() => { setError(''); setMalo(false) }} className="mt-3 bg-white text-red-700 rounded-xl px-6 py-3 text-lg font-bold">Intentar de nuevo</button>
+        <div className="mt-6 rounded-xl bg-[#FDECEC] border border-[#F1B9BB] p-4">
+          <p className="text-[#8E1418]">{error}</p>
+          <button onClick={() => setError('')} className={`${BTN_PRI} mt-3`}>Intentar de nuevo</button>
         </div>
       )}
     </Pantalla>
   )
 }
 
-// Dibujo de la camioneta vista desde arriba, con el lado que toca en amarillo
-function DibujoCamioneta({ lado }: { lado: string }) {
-  const am = '#facc15', bl = 'rgba(255,255,255,.85)'
+// ------------------------------------------------------------
+// CÁMARA: visor dentro de la app. Tomas la foto y pasa sola
+// a la siguiente, sin "Aceptar" ni "Siguiente".
+// ------------------------------------------------------------
+function Camara({ fotos, onFoto, onListo }: { fotos: Record<string, EstadoFoto>; onFoto: (lado: string, b: Blob) => void; onListo: () => void }) {
+  const video = useRef<HTMLVideoElement>(null)
+  const flujo = useRef<MediaStream | null>(null)
+  const inputRespaldo = useRef<HTMLInputElement>(null)
+  const primeraFaltante = () => FOTOS.findIndex(f => !fotos[f.clave])
+  const [idx, setIdx] = useState(() => Math.max(0, primeraFaltante()))
+  const [sinCamara, setSinCamara] = useState(false)
+  const [lista, setLista] = useState(false)
+  const [destello, setDestello] = useState(false)
+  const tomando = useRef(false)
+  const completas = FOTOS.every(f => fotos[f.clave])
+
+  useEffect(() => {
+    let cancelado = false
+    ;(async () => {
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false,
+        })
+        if (cancelado) { s.getTracks().forEach(t => t.stop()); return }
+        flujo.current = s
+        if (video.current) { video.current.srcObject = s; await video.current.play().catch(() => {}) }
+        setLista(true)
+      } catch { setSinCamara(true) }
+    })()
+    return () => { cancelado = true; flujo.current?.getTracks().forEach(t => t.stop()) }
+  }, [])
+
+  // Pasa sola a la siguiente foto que falte; con las 5, sigue al siguiente paso
+  function avanzar(desde: number) {
+    const falta = (f: { clave: string }, i: number) => i !== desde && !fotos[f.clave]
+    const sig = FOTOS.findIndex((f, i) => i > desde && falta(f, i))
+    if (sig >= 0) setIdx(sig)
+    else {
+      const otra = FOTOS.findIndex(falta)
+      if (otra >= 0) setIdx(otra)
+      else setTimeout(onListo, 500)   // ya están las 5: sigue solo
+    }
+  }
+
+  // Toma la foto del visor y pasa de inmediato a la siguiente
+  function tomar() {
+    const v = video.current
+    if (!v || !v.videoWidth || tomando.current) return
+    tomando.current = true
+    const escala = Math.min(1, 1600 / Math.max(v.videoWidth, v.videoHeight))
+    const c = document.createElement('canvas')
+    c.width = Math.round(v.videoWidth * escala); c.height = Math.round(v.videoHeight * escala)
+    c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height)
+    const lado = FOTOS[idx].clave
+    c.toBlob(blob => { if (blob) onFoto(lado, blob) }, 'image/jpeg', 0.72)
+    setDestello(true); vibrar(25); setTimeout(() => setDestello(false), 160)
+    avanzar(idx)
+    setTimeout(() => { tomando.current = false }, 350)
+  }
+
+  async function alElegirArchivo(e: React.ChangeEvent<HTMLInputElement>) {
+    const archivo = e.target.files?.[0]
+    e.target.value = ''
+    if (!archivo) return
+    const blob = await comprimirFoto(archivo)
+    onFoto(FOTOS[idx].clave, blob)
+    avanzar(idx)
+  }
+
+  const info = FOTOS[idx]
   return (
-    <svg viewBox="0 0 160 200" className="w-40 h-48 mx-auto my-4" aria-hidden>
-      <text x="80" y="12" textAnchor="middle" fill="#bfdbfe" fontSize="11" fontWeight="700">FRENTE</text>
-      <rect x="45" y="22" width="70" height="156" rx="16" fill={lado === 'interior' ? am : 'none'} fillOpacity={lado === 'interior' ? .35 : 0} stroke={bl} strokeWidth="4" />
-      <rect x="53" y="34" width="54" height="22" rx="5" fill={bl} opacity=".5" />
-      {[70, 100, 130].map(y => <rect key={y} x="55" y={y} width="50" height="16" rx="4" fill={bl} opacity=".35" />)}
-      {lado === 'frente' && <line x1="50" y1="22" x2="110" y2="22" stroke={am} strokeWidth="9" strokeLinecap="round" />}
-      {lado === 'trasera' && <line x1="50" y1="178" x2="110" y2="178" stroke={am} strokeWidth="9" strokeLinecap="round" />}
-      {lado === 'chofer' && <line x1="45" y1="34" x2="45" y2="166" stroke={am} strokeWidth="9" strokeLinecap="round" />}
-      {lado === 'copiloto' && <line x1="115" y1="34" x2="115" y2="166" stroke={am} strokeWidth="9" strokeLinecap="round" />}
-      <text fontSize="24" textAnchor="middle"
-        x={lado === 'chofer' ? 18 : lado === 'copiloto' ? 142 : 80}
-        y={lado === 'frente' ? 44 : lado === 'trasera' ? 198 : lado === 'interior' ? 110 : 110}>📷</text>
+    <div>
+      <div className="relative rounded-2xl overflow-hidden bg-[#0E1A2B] aspect-[3/4]">
+        {!sinCamara && <video ref={video} playsInline muted className="absolute inset-0 w-full h-full object-cover" />}
+        {sinCamara && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-white/80 p-6 text-center">
+            <Icono n="camara" className="w-10 h-10 mb-3" />
+            <p>No se pudo abrir la cámara aquí. Usa el botón de abajo para tomar la foto con la cámara del teléfono.</p>
+          </div>
+        )}
+        {!lista && !sinCamara && <p className="absolute inset-0 flex items-center justify-center text-white/70">Abriendo cámara…</p>}
+        {/* Indicación del lado */}
+        <div key={idx} className="absolute top-0 inset-x-0 p-3 bg-gradient-to-b from-black/60 to-transparent text-white animate-[entra_.25s_ease-out]">
+          <p className="text-xs text-white/75">Foto {idx + 1} de {FOTOS.length}</p>
+          <p className="text-xl font-bold">{info.titulo.charAt(0) + info.titulo.slice(1).toLowerCase()}</p>
+          <p className="text-sm text-white/85">{info.ayuda}</p>
+        </div>
+        <div className="absolute bottom-3 right-3 bg-white/90 rounded-xl p-1.5"><DibujoCamioneta lado={info.clave} /></div>
+        {destello && <div className="absolute inset-0 bg-white/80" />}
+      </div>
+
+      {/* Disparador */}
+      <div className="flex items-center justify-center mt-4">
+        {!sinCamara ? (
+          <button onClick={tomar} disabled={!lista} aria-label="Tomar foto"
+            className="w-[72px] h-[72px] rounded-full border-4 border-[#1F3F66] p-1 active:scale-95 transition disabled:opacity-40">
+            <span className="block w-full h-full rounded-full bg-[#1F3F66]" />
+          </button>
+        ) : (
+          <>
+            <input ref={inputRespaldo} type="file" accept="image/*" capture="environment" className="hidden" onChange={alElegirArchivo} />
+            <button onClick={() => inputRespaldo.current?.click()} className={`${BTN_PRI} flex items-center justify-center gap-2`}>
+              <Icono n="camara" /> Tomar foto
+            </button>
+          </>
+        )}
+      </div>
+
+      {/* Miniaturas: toca una para repetirla */}
+      <div className="grid grid-cols-5 gap-2 mt-4">
+        {FOTOS.map((f, i) => {
+          const ef = fotos[f.clave]
+          return (
+            <button key={f.clave} onClick={() => setIdx(i)} className="text-center">
+              <span className={`relative block aspect-square rounded-lg overflow-hidden border-2 ${i === idx ? 'border-[#1F3F66]' : 'border-[#E3E8EF]'} bg-[#EEF1F5]`}>
+                {ef?.vista && <img src={ef.vista} alt="" className="w-full h-full object-cover" />}
+                {ef && !ef.vista && <span className="absolute inset-0 flex items-center justify-center text-[#1B7A43]"><Icono n="palomita" grosor={2.5} /></span>}
+                {ef?.estado === 'error' && <span className="absolute inset-0 bg-[#D9272D]/70 flex items-center justify-center text-white"><Icono n="alerta" /></span>}
+              </span>
+              <span className={`block text-[11px] mt-1 leading-tight ${i === idx ? 'text-[#1F3F66] font-semibold' : 'text-[#6B7A90]'}`}>{f.clave === 'chofer' ? 'Chofer' : f.clave === 'copiloto' ? 'Copiloto' : f.titulo.charAt(0) + f.titulo.slice(1).toLowerCase()}</span>
+            </button>
+          )
+        })}
+      </div>
+      {completas && (
+        <button onClick={onListo} className={`${BTN_PRI} mt-5`}>Continuar</button>
+      )}
+      {!completas && <p className="text-xs text-[#6B7A90] text-center mt-3">Toca una miniatura si quieres repetir esa foto.</p>}
+    </div>
+  )
+}
+
+// Camioneta vista desde arriba, con el lado que toca marcado en rojo
+function DibujoCamioneta({ lado }: { lado: string }) {
+  const r = '#D9272D', n = '#1F3F66'
+  return (
+    <svg viewBox="0 0 60 90" className="w-10 h-14" aria-hidden>
+      <rect x="14" y="8" width="32" height="74" rx="8" fill={lado === 'interior' ? '#FADADB' : '#fff'} stroke={n} strokeWidth="2.5" />
+      <rect x="18" y="14" width="24" height="10" rx="2.5" fill={n} opacity=".25" />
+      {lado === 'frente' && <line x1="17" y1="8" x2="43" y2="8" stroke={r} strokeWidth="5" strokeLinecap="round" />}
+      {lado === 'trasera' && <line x1="17" y1="82" x2="43" y2="82" stroke={r} strokeWidth="5" strokeLinecap="round" />}
+      {lado === 'chofer' && <line x1="14" y1="14" x2="14" y2="76" stroke={r} strokeWidth="5" strokeLinecap="round" />}
+      {lado === 'copiloto' && <line x1="46" y1="14" x2="46" y2="76" stroke={r} strokeWidth="5" strokeLinecap="round" />}
+      <text x="30" y="5" fontSize="5" textAnchor="middle" fill={n} fontWeight="700">FRENTE</text>
     </svg>
   )
 }
 
-// Nota de voz: toca para hablar, toca para terminar
+// ------------------------------------------------------------
+// MEDIDOR: barra vertical que se traba en cada marca
+// (Lleno · 3/4 · 1/2 · 1/4 · Bajo). Se desliza con el dedo
+// o se toca directo la marca.
+// ------------------------------------------------------------
+function Medidor({ opciones, valor, ayuda, onCambio, onContinuar }: {
+  opciones: { valor: string; texto: string }[]; valor: string; ayuda: string
+  onCambio: (v: string) => void; onContinuar: () => void
+}) {
+  const pista = useRef<HTMLDivElement>(null)
+  const arrastrando = useRef(false)
+  const n = opciones.length
+  const idx = opciones.findIndex(o => o.valor === valor)   // 0 = arriba (lleno)
+  const nivel = idx < 0 ? null : (n - 1 - idx) / (n - 1)    // 1 = lleno, 0 = bajo
+  const color = idx === n - 1 ? '#D9272D' : idx === n - 2 ? '#E0A100' : '#1F3F66'
+
+  function elegirPorY(clientY: number) {
+    const r = pista.current!.getBoundingClientRect()
+    const t = Math.min(1, Math.max(0, (clientY - r.top) / r.height))
+    const i = Math.round(t * (n - 1))
+    if (opciones[i].valor !== valor) { vibrar(15); onCambio(opciones[i].valor) }
+  }
+
+  return (
+    <div>
+      <p className="text-[#4A5A70] mb-5">{ayuda} Desliza la barra hasta el nivel.</p>
+      <div className="flex items-stretch justify-center gap-5 select-none">
+        {/* Barra */}
+        <div ref={pista}
+          className="relative w-24 h-[300px] rounded-2xl bg-[#EEF1F5] border border-[#D5DCE6] touch-none cursor-pointer"
+          onPointerDown={e => { arrastrando.current = true; e.currentTarget.setPointerCapture?.(e.pointerId); elegirPorY(e.clientY) }}
+          onPointerMove={e => { if (arrastrando.current) elegirPorY(e.clientY) }}
+          onPointerUp={() => { arrastrando.current = false }}
+          onPointerCancel={() => { arrastrando.current = false }}
+          role="slider" aria-valuemin={0} aria-valuemax={n - 1} aria-valuenow={idx < 0 ? undefined : n - 1 - idx}
+          aria-valuetext={idx < 0 ? 'Sin elegir' : opciones[idx].texto} tabIndex={0}
+          onKeyDown={e => {
+            const cur = idx < 0 ? Math.floor(n / 2) : idx
+            if (e.key === 'ArrowUp') onCambio(opciones[Math.max(0, cur - 1)].valor)
+            if (e.key === 'ArrowDown') onCambio(opciones[Math.min(n - 1, cur + 1)].valor)
+          }}>
+          {/* Relleno */}
+          {nivel !== null && (
+            <div className="absolute inset-x-0 bottom-0 rounded-2xl transition-all duration-150"
+              style={{ height: `${Math.max(8, nivel * 100)}%`, background: color, opacity: .9 }} />
+          )}
+          {/* Marcas */}
+          {opciones.map((_, i) => (
+            <span key={i} className="absolute left-0 right-0 h-px bg-[#9AA7B8]/60" style={{ top: `${(i / (n - 1)) * 100}%` }} />
+          ))}
+          {/* Manija */}
+          {idx >= 0 && (
+            <span className="absolute left-[-6px] right-[-6px] h-4 -mt-2 rounded-md bg-white border-2 shadow transition-all duration-150"
+              style={{ top: `${(idx / (n - 1)) * 100}%`, borderColor: color }} />
+          )}
+        </div>
+        {/* Etiquetas */}
+        <div className="relative h-[300px] w-28">
+          {opciones.map((o, i) => (
+            <button key={o.valor} onClick={() => { vibrar(15); onCambio(o.valor) }}
+              className={`absolute left-0 -translate-y-1/2 px-3 py-1.5 rounded-lg text-[17px] transition ${o.valor === valor ? 'bg-[#1F3F66] text-white font-bold' : 'text-[#4A5A70] font-medium'}`}
+              style={{ top: `${(i / (n - 1)) * 100}%` }}>
+              {o.texto}
+            </button>
+          ))}
+        </div>
+      </div>
+      <button onClick={onContinuar} disabled={idx < 0} className={`${BTN_PRI} mt-8`}>
+        {idx < 0 ? 'Elige el nivel' : `Confirmar: ${opciones[idx].texto}`}
+      </button>
+    </div>
+  )
+}
+
+// ------------------------------------------------------------
+// NOTA DE VOZ: toca para hablar, toca para terminar
+// ------------------------------------------------------------
 function NotaDeVoz({ onEnviar }: { onEnviar: (audio: Blob | null, nota?: string) => void }) {
   const [grabando, setGrabando] = useState(false)
   const [audio, setAudio] = useState<Blob | null>(null)
+  const [url, setUrl] = useState('')
   const [segundos, setSegundos] = useState(0)
-  const [sinMicro, setSinMicro] = useState(false)
+  const [escribir, setEscribir] = useState(false)
   const [texto, setTexto] = useState('')
   const rec = useRef<MediaRecorder | null>(null)
   const trozos = useRef<Blob[]>([])
@@ -700,54 +974,60 @@ function NotaDeVoz({ onEnviar }: { onEnviar: (audio: Blob | null, nota?: string)
       r.ondataavailable = e => { if (e.data.size) trozos.current.push(e.data) }
       r.onstop = () => {
         stream.getTracks().forEach(t => t.stop())
-        setAudio(new Blob(trozos.current, { type: r.mimeType || 'audio/webm' }))
+        const b = new Blob(trozos.current, { type: r.mimeType || 'audio/webm' })
+        setAudio(b); setUrl(URL.createObjectURL(b))
       }
       r.start(); rec.current = r
       setGrabando(true); setSegundos(0); setAudio(null)
       reloj.current = setInterval(() => setSegundos(s => {
-        if (s >= 119) { terminar(); return s }   // máximo 2 minutos
+        if (s >= 119) { terminar(); return s }
         return s + 1
       }), 1000)
-    } catch {
-      setSinMicro(true)
-    }
+    } catch { setEscribir(true) }
   }
   function terminar() {
     clearInterval(reloj.current)
-    rec.current?.state === 'recording' && rec.current.stop()
+    if (rec.current?.state === 'recording') rec.current.stop()
     setGrabando(false)
   }
   useEffect(() => () => clearInterval(reloj.current), [])
 
-  if (sinMicro) return (
-    <div className="text-center">
-      <p className="text-2xl font-bold mt-4">Escribe qué tiene la camioneta</p>
+  if (escribir) return (
+    <div>
+      <p className="text-xl font-bold">¿Qué tiene la unidad?</p>
+      <p className="text-[#4A5A70] mb-4">Descríbelo en pocas palabras.</p>
       <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={4}
-        className="w-full mt-4 bg-white text-[#0b1f3a] rounded-2xl p-4 text-xl" placeholder="Ej. golpe en la puerta de atrás" />
-      <button disabled={!texto.trim()} onClick={() => onEnviar(null, texto.trim())}
-        className="w-full mt-4 bg-green-600 rounded-2xl py-6 text-2xl font-bold disabled:opacity-40">ENVIAR</button>
+        className={`${TARJETA} w-full p-4 text-[17px] outline-none focus:border-[#1F3F66]`} placeholder="Ej. golpe en la puerta trasera" />
+      <button disabled={!texto.trim()} onClick={() => onEnviar(null, texto.trim())} className={`${BTN_PRI} mt-4`}>Enviar reporte</button>
+      <button onClick={() => setEscribir(false)} className="w-full mt-2 py-2 text-sm text-[#6B7A90] underline underline-offset-2">Mejor grabar audio</button>
     </div>
   )
 
   return (
-    <div className="text-center">
-      <p className="text-3xl font-bold mt-2">Dinos qué tiene</p>
-      <p className="text-lg text-blue-100 mb-6">{grabando ? 'Te estamos escuchando…' : audio ? 'Escúchalo y envíalo' : 'Toca el micrófono y habla'}</p>
+    <div>
+      <p className="text-xl font-bold">Cuéntanos qué tiene</p>
+      <p className="text-[#4A5A70] mb-6">{grabando ? 'Grabando… habla con normalidad.' : audio ? 'Escucha tu nota y envíala.' : 'Toca el micrófono, habla y vuelve a tocar para terminar.'}</p>
       {!audio && (
-        <button onClick={grabando ? terminar : empezar}
-          className={`w-48 h-48 rounded-full mx-auto flex flex-col items-center justify-center text-white font-bold active:scale-95 transition ${grabando ? 'bg-red-600 animate-pulse' : 'bg-red-500'}`}>
-          <span className="text-7xl">{grabando ? '⏹️' : '🎤'}</span>
-          <span className="text-xl mt-2">{grabando ? `Terminar · ${segundos}s` : 'Toca para hablar'}</span>
-        </button>
+        <div className="flex flex-col items-center">
+          <button onClick={grabando ? terminar : empezar} aria-label={grabando ? 'Terminar' : 'Grabar'}
+            className={`w-24 h-24 rounded-full flex items-center justify-center text-white shadow-md active:scale-95 transition ${grabando ? 'bg-[#B3191F] animate-pulse' : 'bg-[#D9272D]'}`}>
+            <Icono n={grabando ? 'alto' : 'micro'} className="w-10 h-10" />
+          </button>
+          <p className="mt-3 font-semibold text-[#14213D]">{grabando ? `Terminar · ${segundos}s` : 'Grabar nota de voz'}</p>
+        </div>
       )}
       {audio && (
         <>
-          <audio controls src={URL.createObjectURL(audio)} className="w-full mt-2" />
-          <button onClick={() => onEnviar(audio)} className="w-full mt-6 bg-green-600 rounded-2xl py-6 text-2xl font-bold active:scale-95 transition">ENVIAR</button>
-          <button onClick={() => setAudio(null)} className="w-full mt-3 bg-white/15 rounded-2xl py-4 text-lg">🎤 Grabar otra vez</button>
+          <audio controls src={url} className="w-full" />
+          <button onClick={() => onEnviar(audio)} className={`${BTN_PRI} mt-5`}>Enviar reporte</button>
+          <button onClick={() => { setAudio(null); setUrl('') }} className={`${BTN_SEC} mt-3 flex items-center justify-center gap-2`}>
+            <Icono n="repetir" className="w-4 h-4" /> Grabar otra vez
+          </button>
         </>
       )}
-      <button onClick={() => setSinMicro(true)} className="w-full mt-6 py-2 text-blue-200 underline">Prefiero escribirlo</button>
+      {!grabando && !audio && (
+        <button onClick={() => setEscribir(true)} className="w-full mt-6 py-2 text-sm text-[#6B7A90] underline underline-offset-2">Prefiero escribirlo</button>
+      )}
     </div>
   )
 }
