@@ -396,9 +396,36 @@ function Fila({ icono, titulo, valor, fuerte }: { icono: string; titulo: string;
 }
 
 function Sobre({ a, manifiesto, operador, unidad }: { a: any; manifiesto?: any; operador: string; unidad: string }) {
-  const cliente = clienteDeNota(a.nota)
+  let infoOf: any = null
+  try { if (typeof manifiesto?.archivo === 'string' && manifiesto.archivo.startsWith('oficina')) infoOf = JSON.parse(manifiesto.archivo.slice(8)) } catch {}
+  const cliente = clienteDeNota(a.nota) || infoOf?.cliente || ''
   const nota = notaLimpia(a.nota)
   const pasajeros: Pasajero[] = [...(manifiesto?.pasajeros || [])].sort((x, y) => (x.pickup || '').localeCompare(y.pickup || ''))
+  const tipo = (a.tipo || '').toLowerCase()
+  // Locales y oficina: el horario cambia según el día, se confirma con oficina
+  if (tipo === 'local' || tipo === 'oficina') return (
+    <div className={`${TARJETA} mt-3 overflow-hidden`}>
+      <div className="bg-[#1F3F66] text-white px-4 py-3 flex items-center gap-2">
+        <Icono n="documento" />
+        <div className="min-w-0">
+          <p className="text-xs uppercase tracking-wide text-white/70">Tu sobre</p>
+          <p className="font-semibold leading-tight">{tipo === 'local' ? 'Servicios locales' : 'Oficina'}</p>
+        </div>
+      </div>
+      <div className="p-4">
+        <div className="rounded-xl border-2 border-[#D9272D] bg-[#FDECEC] p-4 flex gap-3">
+          <Icono n="alerta" className="w-7 h-7 text-[#D9272D] shrink-0" />
+          <div>
+            <p className="text-lg font-bold text-[#8E1418] leading-snug">Confirma el horario con oficina</p>
+            <p className="text-[#8E1418] mt-1">{tipo === 'local'
+              ? 'Te esperamos para la salida a Ulúa y Mandinga. El horario cambia según el día: confírmalo con oficina antes de salir.'
+              : 'Te esperamos en oficina. Confirma tu horario con oficina antes de salir.'}</p>
+          </div>
+        </div>
+        {notaLimpia(a.nota) && <p className="mt-3 text-sm"><b>Notas:</b> {notaLimpia(a.nota)}</p>}
+      </div>
+    </div>
+  )
   const tour = manifiesto?.tour || etiquetaServicio(a)
   const totalPersonas = pasajeros.reduce((t, p) => t + totalPax(p.pax), 0)
 

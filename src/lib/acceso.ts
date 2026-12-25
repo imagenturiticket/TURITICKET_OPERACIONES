@@ -53,6 +53,7 @@ export const RUTAS_PUBLICAS = [
   '/operador',              // App de operadores (entran con su PIN, no con cuenta)
   '/operador.webmanifest',  // Para instalarla en el inicio del celular
   '/iconos',                // Íconos de la app de operadores
+  '/sync-oficina.js',       // Lo usa la tarea de las 10 pm para pasar los manifiestos de la app de oficina
 ]
 
 /** true si el correo tiene acceso total (administración). */

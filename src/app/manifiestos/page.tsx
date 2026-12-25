@@ -175,7 +175,29 @@ export default function Manifiestos() {
           <input type="date" value={fecha} onChange={e => e.target.value && setFecha(e.target.value)}
             className="bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm" />
           <button onClick={() => setFecha(hoyLocal())} className="bg-[#F1F4F8] hover:bg-[#E3E8EF] px-3 py-2 rounded-lg text-sm">Hoy</button>
+          <button onClick={() => { const d = new Date(); d.setDate(d.getDate() + 1); setFecha(hoyLocal(d)) }} className="bg-[#F1F4F8] hover:bg-[#E3E8EF] px-3 py-2 rounded-lg text-sm">Mañana</button>
         </div>
+
+        {/* Avisos de la sincronización con la app de oficina (10 pm) */}
+        {(() => {
+          const avisos = mans.map(m => ({ m, i: infoOficina(m) })).filter(x => x.i && x.i.estado !== 'ok')
+          if (!avisos.length) return null
+          return (
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <p className="font-semibold text-amber-900 mb-2">Revisar con la app de oficina ({avisos.length})</p>
+              <ul className="space-y-1.5 text-sm">
+                {avisos.map(({ m, i }) => (
+                  <li key={m.id} className="flex gap-2">
+                    <span className={`shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full h-fit ${i!.estado === 'diferente' ? 'bg-red-100 text-red-800' : i!.estado === 'sin_asignacion' ? 'bg-[#E3E8EF] text-[#1E2B45]' : 'bg-amber-100 text-amber-800'}`}>
+                      {i!.estado === 'diferente' ? 'No coincide' : i!.estado === 'sin_asignacion' ? 'Sin asignación' : 'Falta en oficina'}
+                    </span>
+                    <span><b>{m.tour}</b> — {i!.detalle}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
+        })()}
         {!asigs.length && <p className="text-[#8592A6] text-sm">No hay asignaciones este día.</p>}
         <div className="space-y-2">
           {asigs.map(a => {
@@ -184,6 +206,7 @@ export default function Manifiestos() {
               <div key={a.id} className="bg-white border border-[#E3E8EF] rounded-lg px-4 py-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="text-sm">{etiqueta(a)}</span>
+                  {m && infoOficina(m) && <span className="text-xs px-2 py-0.5 rounded-full bg-[#E8EEF6] text-[#1F3F66]">De la app de oficina</span>}
                   {m ? (
                     <>
                       <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700">✅ {m.pasajeros?.length || 0} pasajeros</span>
@@ -203,8 +226,22 @@ export default function Manifiestos() {
               </div>
             )
           })}
+          {mans.filter(m => !m.asignacion_id).map(m => (
+            <div key={m.id} className="bg-white border border-dashed border-[#C9D3E0] rounded-lg px-4 py-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-sm"><b>{m.tour}</b> · {m.unidad_texto || 'sin unidad'} · {m.operador_texto || 'sin operador'}</span>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-[#E3E8EF] text-[#1E2B45]">Sin asignación en Operaciones · {m.pasajeros?.length || 0} pasajeros</span>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>
   )
+}
+
+/** Datos que deja la sincronización de oficina en el campo "archivo" */
+function infoOficina(m: any): null | { estado: string; detalle: string; cliente?: string; tipo?: string } {
+  if (typeof m?.archivo !== 'string' || !m.archivo.startsWith('oficina')) return null
+  try { return JSON.parse(m.archivo.slice(8)) } catch { return { estado: 'ok', detalle: '' } }
 }
