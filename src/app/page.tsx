@@ -18,6 +18,23 @@ const TIPO_COLOR: any = {
   oficina:  'bg-gray-200 text-gray-800',
 }
 
+// Franja de color a la izquierda y encabezado de cada servicio,
+// para que se distinga uno de otro de un vistazo.
+const TIPO_FRANJA: any = {
+  tour:     'border-l-purple-500',
+  transfer: 'border-l-blue-500',
+  renta:    'border-l-amber-500',
+  local:    'border-l-green-500',
+  oficina:  'border-l-gray-400',
+}
+const TIPO_FONDO: any = {
+  tour:     'bg-purple-50',
+  transfer: 'bg-blue-50',
+  renta:    'bg-amber-50',
+  local:    'bg-green-50',
+  oficina:  'bg-gray-50',
+}
+
 const TIPO_EMOJI: any = {
   tour: '🗺️', transfer: '🚐', renta: '🔑', local: '🏙️', oficina: '🏢'
 }
@@ -69,7 +86,7 @@ function BloqueRecoleccion({ a, onChange, conFin }: any) {
   )
 }
 
-function FilaAsignacion({ a, operadores, unidades, onChange, onDelete, recos, onCopiarMensaje }: any) {
+function FilaAsignacion({ a, operadores, unidades, onChange, onDelete, recos, onCopiarMensaje, numero }: any) {
   const recosArr: Recomendacion[] = recos || []
   const elegida = recosArr.find(r => r.operador_id === a.operador_id)
   // Operadores en el orden recomendado; los que no salen en la lista
@@ -93,10 +110,16 @@ function FilaAsignacion({ a, operadores, unidades, onChange, onDelete, recos, on
   }
 
   return (
-    <div className="bg-white rounded-xl p-3 border border-[#D5DCE6] space-y-2.5">
-      {/* Encabezado: tipo, mensaje al operador y quitar */}
-      <div className="flex items-center gap-2">
+    <div className={`bg-white rounded-xl border border-[#C9D3E0] border-l-[6px] ${TIPO_FRANJA[a.tipo] || 'border-l-gray-400'} shadow-sm overflow-hidden`}>
+      {/* Encabezado: número, servicio, mensaje al operador y quitar */}
+      <div className={`flex items-center gap-2 px-3 py-2 border-b border-[#E3E8EF] ${TIPO_FONDO[a.tipo] || 'bg-gray-50'}`}>
+        {numero && <span className="w-6 h-6 shrink-0 rounded-full bg-[#1F3F66] text-white text-xs font-bold flex items-center justify-center">{numero}</span>}
         <span className={`text-xs font-semibold px-2 py-1 rounded-full ${TIPO_COLOR[a.tipo]}`}>{a.tipo}</span>
+        <span className="text-sm font-bold text-[#14213D] truncate">{
+          a.tipo === 'tour' ? (a.destino || 'Tour sin destino')
+          : a.tipo === 'renta' ? (a.cliente || 'Renta')
+          : a.tipo === 'transfer' ? (a.nota || 'Transfer')
+          : a.tipo === 'local' ? 'Tour local' : 'Oficina'}</span>
         {onCopiarMensaje && (
           <button onClick={() => onCopiarMensaje(a)} title="Copia el mensaje para el operador y abre su grupo de WhatsApp"
             className="ml-auto bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">
@@ -107,6 +130,7 @@ function FilaAsignacion({ a, operadores, unidades, onChange, onDelete, recos, on
           className={`${onCopiarMensaje ? '' : 'ml-auto'} w-8 h-8 rounded-lg text-[#8592A6] hover:text-red-600 hover:bg-red-50 text-xl leading-none`}>×</button>
       </div>
 
+      <div className="p-3 space-y-2.5">
       {/* Datos: en el celular, dos columnas con su nombre arriba */}
       <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2">
         {a.tipo === 'tour' && (
@@ -170,6 +194,7 @@ function FilaAsignacion({ a, operadores, unidades, onChange, onDelete, recos, on
           ✔ Autorizado aunque no se recomendaba: {a.autorizacion}
         </div>
       )}
+      </div>
     </div>
   )
 }
@@ -505,9 +530,9 @@ export default function Home() {
                 {guardandoEdicion ? 'Guardando...' : 'Guardar cambios'}
               </button>
             </div>
-            <div className="space-y-2">
-              {guardadas.map(a => (
-                <FilaAsignacion key={a.id} a={a} operadores={operadores} unidades={unidades}
+            <div className="space-y-4">
+              {guardadas.map((a, i) => (
+                <FilaAsignacion key={a.id} numero={i + 1} a={a} operadores={operadores} unidades={unidades}
                   recos={recosPara(a)} onCopiarMensaje={copiarMensaje}
                   onChange={actualizarGuardada} onDelete={(id: string) => eliminarGuardada(id)} />
               ))}
@@ -518,9 +543,9 @@ export default function Home() {
         <div className="bg-white rounded-xl p-4">
           <h2 className="text-sm font-semibold text-[#4A5A70] mb-3">Nueva asignación</h2>
           {nuevas.length > 0 && (
-            <div className="space-y-2 mb-4">
-              {nuevas.map(a => (
-                <FilaAsignacion key={a.id} a={a} operadores={operadores} unidades={unidades}
+            <div className="space-y-4 mb-4">
+              {nuevas.map((a, i) => (
+                <FilaAsignacion key={a.id} numero={i + 1} a={a} operadores={operadores} unidades={unidades}
                   recos={recosPara(a)}
                   onChange={actualizarNueva} onDelete={(id: string) => eliminarNueva(id)} />
               ))}
