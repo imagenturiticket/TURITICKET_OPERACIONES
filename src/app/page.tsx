@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import { recomendar, ICONO_NIVEL, addDias, type Recomendacion } from '@/lib/recomendador'
 import { mensajeOperador } from '@/lib/mensajeOperador'
 import { FIJOS, ordenarOperadores, grupoWhatsApp } from '@/lib/operadores'
+import { companeros, horaBonita } from '@/lib/transbordo'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -86,7 +87,7 @@ function BloqueRecoleccion({ a, onChange, conFin }: any) {
   )
 }
 
-function FilaAsignacion({ a, operadores, unidades, onChange, onDelete, recos, onCopiarMensaje, numero }: any) {
+function FilaAsignacion({ a, operadores, unidades, onChange, onDelete, recos, onCopiarMensaje, numero, camionetas = 1 }: any) {
   const recosArr: Recomendacion[] = recos || []
   const elegida = recosArr.find(r => r.operador_id === a.operador_id)
   // Operadores en el orden recomendado; los que no salen en la lista
@@ -120,6 +121,7 @@ function FilaAsignacion({ a, operadores, unidades, onChange, onDelete, recos, on
           : a.tipo === 'renta' ? (a.cliente || 'Renta')
           : a.tipo === 'transfer' ? (a.nota || 'Transfer')
           : a.tipo === 'local' ? 'Tour local' : 'Oficina'}</span>
+        {camionetas > 1 && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-600 text-white shrink-0">🚐 {camionetas} camionetas</span>}
         {onCopiarMensaje && (
           <button onClick={() => onCopiarMensaje(a)} title="Copia el mensaje para el operador y abre su grupo de WhatsApp"
             className="ml-auto bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">
@@ -205,6 +207,7 @@ export default function Home() {
   const [fecha, setFecha] = useState(new Date().toISOString().split('T')[0])
   const [nuevas, setNuevas] = useState<any[]>([])
   const [guardadas, setGuardadas] = useState<any[]>([])
+  const [transbordos, setTransbordos] = useState<any[]>([])
   const [guardando, setGuardando] = useState(false)
   const [guardandoEdicion, setGuardandoEdicion] = useState(false)
   const [mensaje, setMensaje] = useState('')
@@ -246,6 +249,12 @@ export default function Home() {
     })
     if (!r.texto) { avisar(`⚠️ ${r.falta}. Complétalo y vuelve a intentar.`, true); return }
     const nombre = a.operadores?.nombre || operadores.find(o => o.id === a.operador_id)?.nombre || ''
+    // Tour en 2 camionetas: se agrega el transbordo al mensaje
+    const nom = (id: string) => { const x = guardadas.find(g => g.id === id); return `*${(x?.operadores?.nombre || operadores.find(o => o.id === x?.operador_id)?.nombre || 'su compañero')}* (${(x?.unidades?.nombre || unidades.find(u => u.id === x?.unidad_id)?.nombre || '').toUpperCase()})` }
+    const extra = transbordos.filter(t => t.recoge_id === a.id || t.entrega_a_id === a.id).map((t: any) => t.recoge_id === a.id
+      ? `🔁 Este tour va en 2 camionetas: usted recoge ${t.pasajeros.length} reserva(s) de ${nom(t.entrega_a_id)} y se las entrega en *${t.hotel}* a las *${horaBonita(t.hora)}*. Los pasajeros vienen en su sobre de la app.`
+      : `🔁 Este tour va en 2 camionetas: ${nom(t.recoge_id)} le entrega ${t.pasajeros.length} reserva(s) en *${t.hotel}* a las *${horaBonita(t.hora)}*.`)
+    if (extra.length) r.texto = r.texto.replace('Favor de confirmar el servicio', extra.join('\n\n') + '\n\nFavor de confirmar el servicio')
     const grupo = grupoWhatsApp(nombre)
     let copiado = true
     try { await navigator.clipboard.writeText(r.texto) } catch { copiado = false }
@@ -298,6 +307,8 @@ export default function Home() {
         return a
       }))
     }
+    const tb = await supabase.from('transbordos').select('*').eq('fecha', fecha)
+    setTransbordos(tb.data || [])
   }
 
   function agregarFila(tipo: string) {
@@ -533,6 +544,7 @@ export default function Home() {
             <div className="space-y-4">
               {guardadas.map((a, i) => (
                 <FilaAsignacion key={a.id} numero={i + 1} a={a} operadores={operadores} unidades={unidades}
+                  camionetas={companeros(a, guardadas).length + 1}
                   recos={recosPara(a)} onCopiarMensaje={copiarMensaje}
                   onChange={actualizarGuardada} onDelete={(id: string) => eliminarGuardada(id)} />
               ))}

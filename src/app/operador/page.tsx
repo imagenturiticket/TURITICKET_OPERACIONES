@@ -18,6 +18,7 @@ import {
 import {
   mensajeVoyLlegando, mensajeYaLlegue, linkWhatsApp, telefonoLlamada, estaPagado, totalPax, type Pasajero,
 } from '@/lib/manifiesto'
+import { clavePasajero, horaBonita } from '@/lib/transbordo'
 
 const CLAVE_SESION = 'tt-operador-sesion'
 type Sesion = { id: string; nombre: string; huella: string }
@@ -220,6 +221,7 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
   const [asigs, setAsigs] = useState<any[]>([])
   const [revs, setRevs] = useState<any[]>([])
   const [mans, setMans] = useState<any[]>([])
+  const [tbs, setTbs] = useState<any[]>([])
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState(false)
   const [revision, setRevision] = useState<null | { momento: 'salida' | 'regreso'; grupo: any }>(null)
@@ -235,8 +237,25 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
     setAsigs(a.data || []); setRevs(r.data || [])
     const ids = (a.data || []).map((x: any) => x.id)
     if (ids.length) {
-      const m = await supabase.from('manifiestos').select('*').in('asignacion_id', ids)
+      const [m, t1, t2] = await Promise.all([
+        supabase.from('manifiestos').select('*').in('asignacion_id', ids),
+        supabase.from('transbordos').select('*').in('recoge_id', ids),
+        supabase.from('transbordos').select('*').in('entrega_a_id', ids),
+      ])
       setMans(m.data || [])
+      // Tour en 2 camionetas: datos del compañero y de sus pasajeros
+      const lista = [...(t1.data || []), ...(t2.data || [])]
+      const otros = [...new Set(lista.map((t: any) => ids.includes(t.recoge_id) ? t.entrega_a_id : t.recoge_id))]
+      if (otros.length) {
+        const [oa, om] = await Promise.all([
+          supabase.from('asignaciones').select('id, operadores(nombre), unidades(nombre)').in('id', otros),
+          supabase.from('manifiestos').select('asignacion_id, pasajeros').in('asignacion_id', otros),
+        ])
+        setTbs(lista.map((t: any) => {
+          const otroId = ids.includes(t.recoge_id) ? t.entrega_a_id : t.recoge_id
+          return { ...t, otra: (oa.data || []).find((x: any) => x.id === otroId), otroMan: (om.data || []).find((x: any) => x.asignacion_id === otroId) }
+        }))
+      } else setTbs([])
     }
     setCargando(false)
   }
@@ -357,7 +376,8 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
                     Periodo de práctica: a partir del {new Date(BLOQUEO_DESDE + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })} el sobre solo se abre con la revisión hecha.
                   </p>
                 )}
-                {g.asigs.map((a: any) => <Sobre key={a.id} a={a} manifiesto={mans.find(m => m.asignacion_id === a.id)} operador={sesion.nombre} unidad={g.unidad} />)}
+                {g.asigs.map((a: any) => <Sobre key={a.id} a={a} manifiesto={mans.find(m => m.asignacion_id === a.id)} operador={sesion.nombre} unidad={g.unidad}
+                  tbs={tbs.filter(t => t.recoge_id === a.id || t.entrega_a_id === a.id)} supabase={supabase} onCambio={cargar} />)}
                 {salida && !regreso && (
                   <div className="mt-4">
                     <button onClick={() => setRevision({ momento: 'regreso', grupo: g })} className={`${BTN_PRI} flex items-center justify-center gap-2`}>
@@ -395,7 +415,7 @@ function Fila({ icono, titulo, valor, fuerte }: { icono: string; titulo: string;
   )
 }
 
-function Sobre({ a, manifiesto, operador, unidad }: { a: any; manifiesto?: any; operador: string; unidad: string }) {
+function Sobre({ a, manifiesto, operador, unidad, tbs = [], supabase, onCambio }: { a: any; manifiesto?: any; operador: string; unidad: string; tbs?: any[]; supabase?: any; onCambio?: () => void }) {
   let infoOf: any = null
   try { if (typeof manifiesto?.archivo === 'string' && manifiesto.archivo.startsWith('oficina')) infoOf = JSON.parse(manifiesto.archivo.slice(8)) } catch {}
   const cliente = clienteDeNota(a.nota) || infoOf?.cliente || ''
@@ -428,6 +448,9 @@ function Sobre({ a, manifiesto, operador, unidad }: { a: any; manifiesto?: any; 
   )
   const tour = manifiesto?.tour || etiquetaServicio(a)
   const totalPersonas = pasajeros.reduce((t, p) => t + totalPax(p.pax), 0)
+  // Tour en 2 camionetas: lo que este operador recoge para otro, y lo que otro le entrega
+  const recojo = tbs.filter((t: any) => t.recoge_id === a.id)
+  const recibo = tbs.filter((t: any) => t.entrega_a_id === a.id)
 
   return (
     <div className={`${TARJETA} mt-3 overflow-hidden`}>
@@ -439,6 +462,23 @@ function Sobre({ a, manifiesto, operador, unidad }: { a: any; manifiesto?: any; 
         </div>
         {!!pasajeros.length && <span className="ml-auto text-sm text-white/80 shrink-0">{totalPersonas} pax</span>}
       </div>
+
+      {recibo.map((t: any) => (
+        <div key={t.id} className="mx-4 mt-4 rounded-xl border-2 border-purple-400 bg-purple-50 p-4">
+          <p className="text-xs font-bold uppercase tracking-wide text-purple-700">Tour en 2 camionetas</p>
+          <p className="text-lg font-bold text-purple-950 leading-snug mt-1">
+            {t.otra?.operadores?.nombre || 'Tu compañero'} ({t.otra?.unidades?.nombre || '—'}) te entrega {t.pasajeros.length} reserva{t.pasajeros.length === 1 ? '' : 's'}
+          </p>
+          <p className="text-purple-900 mt-1 flex items-center gap-1.5"><Icono n="pin" className="w-4 h-4 shrink-0" /> <b>{t.hotel}</b> · {horaBonita(t.hora)}</p>
+          <p className={`mt-2 text-sm font-semibold ${t.entregado_at ? 'text-[#1B7A43]' : 'text-purple-800'}`}>
+            {t.entregado_at ? `✅ Ya te los entregó (${new Date(t.entregado_at).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' })})` : 'Espéralo ahí. A ellos no les llames: los recoge él.'}
+          </p>
+        </div>
+      ))}
+
+      {recojo.map((t: any) => (
+        <Recojo key={t.id} t={t} operador={operador} tour={tour} unidad={unidad} supabase={supabase} onCambio={onCambio} />
+      ))}
 
       {!pasajeros.length && (
         <div className="px-4 py-1 divide-y divide-[#EEF1F5]">
@@ -455,9 +495,62 @@ function Sobre({ a, manifiesto, operador, unidad }: { a: any; manifiesto?: any; 
         <div className="divide-y divide-[#EEF1F5]">
           {nota && <p className="px-4 py-3 text-sm bg-[#F5F7FA]"><b>Notas:</b> {nota}</p>}
           {pasajeros.map((p, i) => {
-            const pagado = estaPagado(p.saldo)
-            return (
-              <div key={i} className="px-4 py-3.5">
+            const k = clavePasajero(p)
+            const tb = recibo.find((t: any) => t.pasajeros.includes(k))
+            return <FilaPasajero key={i} p={p} operador={operador} tour={tour} unidad={unidad}
+              llegaCon={tb ? `Te lo entrega ${tb.otra?.operadores?.nombre || 'tu compañero'} en ${tb.hotel}` : ''} />
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+
+// Tour en 2 camionetas: pasajeros que este operador recoge y le entrega
+// a su compañero en un hotel céntrico, con su botón "Ya entregué".
+function Recojo({ t, operador, tour, unidad, supabase, onCambio }: any) {
+  const [enviando, setEnviando] = useState(false)
+  const todos: Pasajero[] = t.otroMan?.pasajeros || []
+  const suyos = todos.filter(p => t.pasajeros.includes(clavePasajero(p))).sort((x, y) => (x.pickup || '').localeCompare(y.pickup || ''))
+  const compa = `${t.otra?.operadores?.nombre || 'tu compañero'} (${t.otra?.unidades?.nombre || '—'})`
+
+  async function entregue() {
+    if (!confirm(`¿Ya le entregaste los pasajeros a ${compa}?`)) return
+    setEnviando(true)
+    const { error } = await supabase.from('transbordos').update({ entregado_at: new Date().toISOString() }).eq('id', t.id)
+    if (!error) fetch('/api/avisos/transbordo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: t.id }) }).catch(() => {})
+    setEnviando(false)
+    if (error) alert('No se guardó. Revisa tu internet e intenta de nuevo.')
+    onCambio?.()
+  }
+
+  return (
+    <div className="mx-3 my-4 rounded-xl border-2 border-purple-400 overflow-hidden">
+      <div className="bg-purple-50 p-4">
+        <p className="text-xs font-bold uppercase tracking-wide text-purple-700">Primero · Tour en 2 camionetas</p>
+        <p className="text-lg font-bold text-purple-950 leading-snug mt-1">Recoges a {suyos.length || t.pasajeros.length} reserva{(suyos.length || t.pasajeros.length) === 1 ? '' : 's'} de {compa}</p>
+        <p className="text-purple-900 mt-1 flex items-start gap-1.5"><Icono n="pin" className="w-4 h-4 shrink-0 mt-1" /> <span>Entrégaselos en <b>{t.hotel}</b> · {horaBonita(t.hora)}</span></p>
+      </div>
+      <div className="divide-y divide-[#EEF1F5] bg-white">
+        {suyos.map((p, i) => <FilaPasajero key={i} p={p} operador={operador} tour={tour} unidad={unidad} />)}
+      </div>
+      <div className="p-3 bg-white border-t border-[#EEF1F5]">
+        {t.entregado_at
+          ? <p className="text-center font-semibold text-[#1B7A43] py-2">✅ Entregados a las {new Date(t.entregado_at).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' })}</p>
+          : <button onClick={entregue} disabled={enviando} className="w-full h-12 rounded-xl bg-purple-700 text-white font-semibold active:opacity-90 disabled:opacity-50">
+              {enviando ? 'Guardando…' : 'Ya los entregué'}
+            </button>}
+      </div>
+    </div>
+  )
+}
+
+// Un pasajero del sobre con sus botones de llamar y WhatsApp
+function FilaPasajero({ p, operador, tour, unidad, llegaCon }: { p: Pasajero; operador: string; tour: string; unidad: string; llegaCon?: string }) {
+  const pagado = estaPagado(p.saldo)
+  return (
+              <div className="px-4 py-3.5">
                 <div className="flex gap-3">
                   <div className="w-14 shrink-0">
                     <p className="text-lg font-bold text-[#1F3F66] leading-none">{p.pickup || '—'}</p>
@@ -471,7 +564,10 @@ function Sobre({ a, manifiesto, operador, unidad }: { a: any; manifiesto?: any; 
                     {pagado ? 'PAGADO' : `COBRAR ${p.saldo}`}
                   </span>
                 </div>
-                {p.telefono && (
+                {llegaCon && (
+                  <p className="mt-2 text-sm font-semibold text-purple-800 bg-purple-50 rounded-lg px-3 py-1.5">🔁 {llegaCon}</p>
+                )}
+                {p.telefono && !llegaCon && (
                   <div className="grid grid-cols-3 gap-2 mt-3">
                     <a href={`tel:${telefonoLlamada(p.telefono)}`}
                       className="h-10 rounded-lg border border-[#C9D3E0] text-[#1F3F66] text-sm font-semibold flex items-center justify-center gap-1.5 active:bg-[#F5F7FA]">
@@ -488,11 +584,6 @@ function Sobre({ a, manifiesto, operador, unidad }: { a: any; manifiesto?: any; 
                   </div>
                 )}
               </div>
-            )
-          })}
-        </div>
-      )}
-    </div>
   )
 }
 

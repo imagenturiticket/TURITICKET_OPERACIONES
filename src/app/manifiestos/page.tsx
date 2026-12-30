@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { hoyLocal, subirArchivo, slug } from '@/lib/revision'
 import { leerPdfManifiesto, estaPagado, type Pasajero } from '@/lib/manifiesto'
+import { clavePasajero, companeros, horaBonita, type Transbordo } from '@/lib/transbordo'
 
 const sinAcentos = (t: string) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const CAMPOS: { k: keyof Pasajero; t: string; w: string }[] = [
@@ -34,6 +35,8 @@ export default function Manifiestos() {
   const [leyendo, setLeyendo] = useState(false)
   const [aviso, setAviso] = useState('')
   const [abierto, setAbierto] = useState<string | null>(null)
+  const [tbs, setTbs] = useState<Transbordo[]>([])
+  const [editTb, setEditTb] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const unidades = useRef<any[]>([])
 
@@ -44,6 +47,8 @@ export default function Manifiestos() {
       supabase.from('unidades').select('id, nombre'),
     ])
     setAsigs(a.data || []); setMans(m.data || []); unidades.current = u.data || []
+    const t = await supabase.from('transbordos').select('*').eq('fecha', fecha)
+    setTbs(t.data || [])
     if (m.error) setAviso(m.error.message.includes('manifiestos') ? 'Falta correr el SQL nuevo en Supabase (sql/2026-12-21_revisiones_operadores.sql).' : m.error.message)
   }
   useEffect(() => { cargar() }, [fecha]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -202,10 +207,19 @@ export default function Manifiestos() {
         <div className="space-y-2">
           {asigs.map(a => {
             const m = mans.find(x => x.asignacion_id === a.id)
+            const comps = companeros(a, asigs)
+            const recibe = tbs.find(t => t.entrega_a_id === a.id)
+            const recoge = tbs.filter(t => t.recoge_id === a.id)
             return (
-              <div key={a.id} className="bg-white border border-[#E3E8EF] rounded-lg px-4 py-3">
+              <div key={a.id} className={`bg-white border rounded-lg px-4 py-3 ${comps.length ? 'border-purple-300 border-l-4 border-l-purple-500' : 'border-[#E3E8EF]'}`}>
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="text-sm">{etiqueta(a)}</span>
+                  {!!comps.length && <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">🚐 Tour en {comps.length + 1} camionetas</span>}
+                  {m && !!comps.length && (m.pasajeros || []).length > 0 && (
+                    <button onClick={() => setEditTb(editTb === a.id ? null : a.id)} className="text-sm font-medium text-purple-700 hover:text-purple-900">
+                      🔁 {recibe ? 'Editar transbordo' : 'Transbordo'}
+                    </button>
+                  )}
                   {m && infoOficina(m) && <span className="text-xs px-2 py-0.5 rounded-full bg-[#E8EEF6] text-[#1F3F66]">De la app de oficina</span>}
                   {m ? (
                     <>
@@ -215,6 +229,28 @@ export default function Manifiestos() {
                     </>
                   ) : <span className="text-xs px-2 py-0.5 rounded-full bg-[#F1F4F8] text-[#6B7A90]">Sin manifiesto</span>}
                 </div>
+                {recibe && editTb !== a.id && (() => {
+                  const otra = asigs.find(x => x.id === recibe.recoge_id)
+                  return (
+                    <p className="mt-2 text-sm text-purple-900 bg-purple-50 rounded-lg px-3 py-2">
+                      🔁 {otra?.operadores?.nombre || '—'} ({otra?.unidades?.nombre || '—'}) recoge a <b>{recibe.pasajeros.length}</b> de estos pasajeros y se los entrega en <b>{recibe.hotel}</b> a las <b>{horaBonita(recibe.hora)}</b>
+                      {recibe.entregado_at && <span className="ml-2 text-green-700 font-semibold">✅ Entregados {new Date(recibe.entregado_at).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' })}</span>}
+                    </p>
+                  )
+                })()}
+                {recoge.map(t => {
+                  const otra = asigs.find(x => x.id === t.entrega_a_id)
+                  return (
+                    <p key={t.id} className="mt-2 text-sm text-purple-900 bg-purple-50 rounded-lg px-3 py-2">
+                      🔁 Recoge <b>{t.pasajeros.length}</b> pasajeros de {otra?.operadores?.nombre || '—'} ({otra?.unidades?.nombre || '—'}) y se los entrega en <b>{t.hotel}</b> a las <b>{horaBonita(t.hora)}</b>
+                      {t.entregado_at && <span className="ml-2 text-green-700 font-semibold">✅ Entregados</span>}
+                    </p>
+                  )
+                })}
+                {m && editTb === a.id && (
+                  <PanelTransbordo supabase={supabase} asig={a} comps={comps} manifiesto={m} actual={recibe}
+                    onListo={() => { setEditTb(null); cargar() }} onCancelar={() => setEditTb(null)} />
+                )}
                 {m && abierto === m.id && (
                   <div className="mt-3 text-sm text-[#4A5A70] space-y-1">
                     <p className="text-[#6B7A90]">{m.tour}</p>
@@ -235,6 +271,89 @@ export default function Manifiestos() {
             </div>
           ))}
         </div>
+      </div>
+    </div>
+  )
+}
+
+// ------------------------------------------------------------
+// TRANSBORDO: otra camioneta del mismo tour recoge a algunos de
+// estos pasajeros y se los entrega en un hotel céntrico.
+// ------------------------------------------------------------
+function PanelTransbordo({ supabase, asig, comps, manifiesto, actual, onListo, onCancelar }: any) {
+  const pasajeros: (Pasajero & { rsv?: string })[] = manifiesto.pasajeros || []
+  const [recogeId, setRecogeId] = useState<string>(actual?.recoge_id || (comps.length === 1 ? comps[0].id : ''))
+  const [hotel, setHotel] = useState<string>(actual?.hotel || '')
+  const [hora, setHora] = useState<string>(actual?.hora || '')
+  const [marcados, setMarcados] = useState<string[]>(actual?.pasajeros || [])
+  const [error, setError] = useState('')
+  const [guardando, setGuardando] = useState(false)
+
+  function alternar(k: string) { setMarcados(m => m.includes(k) ? m.filter(x => x !== k) : [...m, k]) }
+
+  async function guardar() {
+    if (!recogeId) return setError('Elige qué camioneta los recoge.')
+    if (!marcados.length) return setError('Marca al menos un pasajero.')
+    if (!hotel.trim()) return setError('Escribe el hotel donde se los entrega.')
+    if (!hora) return setError('Pon la hora de entrega.')
+    setGuardando(true); setError('')
+    await supabase.from('transbordos').delete().eq('entrega_a_id', asig.id)
+    const { error } = await supabase.from('transbordos').insert({
+      fecha: asig.fecha, recoge_id: recogeId, entrega_a_id: asig.id, hotel: hotel.trim().toUpperCase(), hora, pasajeros: marcados,
+    })
+    setGuardando(false)
+    if (error) return setError(error.message.includes('transbordos') ? 'Falta correr el SQL de transbordos en Supabase (sql/2026-12-29_transbordos.sql).' : error.message)
+    onListo()
+  }
+  async function quitar() {
+    await supabase.from('transbordos').delete().eq('entrega_a_id', asig.id)
+    onListo()
+  }
+
+  const paxMarcados = pasajeros.filter(p => marcados.includes(clavePasajero(p))).reduce((t, p) => t + (parseInt(String(p.pax)) || 0), 0)
+
+  return (
+    <div className="mt-3 rounded-xl border border-purple-300 bg-purple-50/60 p-4">
+      <p className="font-semibold text-purple-900">🔁 Transbordo de pasajeros</p>
+      <p className="text-sm text-purple-900/80 mb-3">Marca los pasajeros que va a recoger la otra camioneta y dónde se los entrega a {asig.operadores?.nombre || 'este operador'}.</p>
+      <div className="grid md:grid-cols-3 gap-2 mb-3">
+        <label className="block">
+          <span className="block text-xs text-[#6B7A90] mb-0.5">Los recoge</span>
+          <select value={recogeId} onChange={e => setRecogeId(e.target.value)} className="w-full bg-white border border-[#C9D3E0] rounded-lg px-2.5 py-2 text-sm">
+            <option value="">Elegir…</option>
+            {comps.map((c: any) => <option key={c.id} value={c.id}>{c.unidades?.nombre || 'Sin unidad'} · {c.operadores?.nombre || 'Sin operador'}</option>)}
+          </select>
+        </label>
+        <label className="block">
+          <span className="block text-xs text-[#6B7A90] mb-0.5">Hotel de entrega</span>
+          <input value={hotel} onChange={e => setHotel(e.target.value)} placeholder="Ej. HOTEL EMPORIO" className="w-full bg-white border border-[#C9D3E0] rounded-lg px-2.5 py-2 text-sm" />
+        </label>
+        <label className="block">
+          <span className="block text-xs text-[#6B7A90] mb-0.5">Hora de entrega</span>
+          <input type="time" value={hora} onChange={e => setHora(e.target.value)} className="w-full bg-white border border-[#C9D3E0] rounded-lg px-2.5 py-2 text-sm" />
+        </label>
+      </div>
+      <p className="text-xs text-[#6B7A90] mb-1">¿A quiénes recoge? {marcados.length > 0 && <b className="text-purple-900">{marcados.length} reservas · {paxMarcados} pax</b>}</p>
+      <div className="bg-white rounded-lg border border-[#E3E8EF] divide-y divide-[#EEF1F5]">
+        {pasajeros.map((p, i) => {
+          const k = clavePasajero(p)
+          return (
+            <label key={i} className="flex items-center gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-[#F5F7FA]">
+              <input type="checkbox" checked={marcados.includes(k)} onChange={() => alternar(k)} className="w-4 h-4 accent-purple-700" />
+              <span className="w-12 font-semibold text-[#1F3F66]">{p.pickup || '—'}</span>
+              <span className="flex-1 min-w-0"><b>{p.nombre}</b> · {p.hotel}</span>
+              <span className="text-[#6B7A90] shrink-0">{p.pax}</span>
+            </label>
+          )
+        })}
+      </div>
+      {error && <p className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2 mt-3">{error}</p>}
+      <div className="flex flex-wrap gap-2 mt-3">
+        <button onClick={guardar} disabled={guardando} className="bg-[#1F3F66] hover:bg-[#183252] text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
+          {guardando ? 'Guardando…' : 'Guardar transbordo'}
+        </button>
+        <button onClick={onCancelar} className="bg-white border border-[#C9D3E0] px-4 py-2 rounded-lg text-sm">Cancelar</button>
+        {actual && <button onClick={quitar} className="ml-auto text-sm text-[#8592A6] hover:text-red-700">Quitar transbordo</button>}
       </div>
     </div>
   )
