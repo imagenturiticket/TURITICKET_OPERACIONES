@@ -18,6 +18,9 @@ export const FOTOS = [
 ] as const
 export type LadoFoto = typeof FOTOS[number]['clave']
 
+// Foto de cada nivel (bayoneta, depósito y tablero), solo en la salida
+export const FOTO_NIVEL: Record<string, string> = { aceite: 'nivel_aceite', anticongelante: 'nivel_anticongelante', gasolina: 'nivel_gasolina' }
+
 // Escala de nivel (de arriba hacia abajo, como el medidor)
 export const NIVELES = [
   { valor: 'lleno', texto: 'Lleno' },

@@ -13,8 +13,7 @@ import { ordenarOperadores } from '@/lib/operadores'
 import LogoPin from '@/components/LogoPin'
 import {
   FOTOS, NIVELES, GASOLINA, MOTIVOS_OMISION, BLOQUEO_DESDE,
-  hoyLocal, huellaPin, comprimirFoto, subirArchivo, slug,
-} from '@/lib/revision'
+  hoyLocal, huellaPin, comprimirFoto, subirArchivo, slug, FOTO_NIVEL } from '@/lib/revision'
 import {
   mensajeVoyLlegando, mensajeYaLlegue, linkWhatsApp, telefonoLlamada, estaPagado, totalPax, type Pasajero,
 } from '@/lib/manifiesto'
@@ -665,7 +664,7 @@ function Revision({ supabase, sesion, momento, grupo, hoy, onCancelar, onTermina
       if (p === 'fotos') return FOTOS.some(f => !b.fotos?.[f.clave])
       if (p === 'km') return !b.km
       if (p === 'todo_bien') return true
-      return !b[p]
+      return !b[p] || (FOTO_NIVEL[p] && !b.fotos?.[FOTO_NIVEL[p]])
     })
     if (i > 0) setPaso(i)
     supabase.from('kilometraje_unidades').select('kilometraje').eq('unidad_id', grupo.unidadId)
@@ -719,14 +718,15 @@ function Revision({ supabase, sesion, momento, grupo, hoy, onCancelar, onTermina
   async function enviar(todoBien: boolean, audio?: Blob | null, nota?: string) {
     setError('')
     setEnviando('Subiendo fotos…')
-    for (const f of FOTOS) await subidas.current[f.clave]?.catch(() => {})
-    for (const f of FOTOS) {
-      if (borrador.current.fotos?.[f.clave]) continue
-      const ef = fotos[f.clave]
-      if (ef?.blob) { subirFoto(f.clave, ef.blob); await subidas.current[f.clave]?.catch(() => {}) }
+    const requeridas = [...FOTOS.map(f => f.clave as string), ...(esSalida ? Object.values(FOTO_NIVEL) : [])]
+    for (const c of requeridas) await subidas.current[c]?.catch(() => {})
+    for (const c of requeridas) {
+      if (borrador.current.fotos?.[c]) continue
+      const ef = fotos[c]
+      if (ef?.blob) { subirFoto(c, ef.blob); await subidas.current[c]?.catch(() => {}) }
     }
     const rutas: Record<string, string> = { ...(borrador.current.fotos || {}) }
-    const fallidas = FOTOS.filter(f => !rutas[f.clave]).length
+    const fallidas = requeridas.filter(c => !rutas[c]).length
     if (fallidas) { setEnviando(''); setError(`No se subieron ${fallidas} foto(s). Revisa tu internet e intenta de nuevo.`); return }
 
     let rutaAudio: string | null = null
@@ -795,14 +795,25 @@ function Revision({ supabase, sesion, momento, grupo, hoy, onCancelar, onTermina
       )}
 
       {(actual === 'aceite' || actual === 'anticongelante' || actual === 'gasolina') && (
-        <Medidor
-          key={actual}
-          opciones={actual === 'gasolina' ? GASOLINA : NIVELES}
-          valor={niveles[actual]}
-          ayuda={actual === 'aceite' ? 'Saca la bayoneta, límpiala y revisa hasta dónde llega.' : actual === 'anticongelante' ? 'Revisa el depósito con el motor frío.' : 'Revisa la aguja del tablero.'}
-          onCambio={v => { setNiveles(n => ({ ...n, [actual]: v })); guardarBorrador({ [actual]: v }) }}
-          onContinuar={siguiente}
-        />
+        <div key={actual}>
+          {/* Mitad de arriba: foto de la bayoneta / depósito / tablero */}
+          <FotoNivel
+            titulo={actual === 'aceite' ? 'Foto de la bayoneta' : actual === 'anticongelante' ? 'Foto del depósito' : 'Foto del tablero'}
+            ayuda={actual === 'aceite' ? 'Saca la bayoneta, límpiala, vuelve a meterla y tómale foto.' : actual === 'anticongelante' ? 'Con el motor frío, que se vean las marcas del depósito.' : 'Que se vea bien la aguja de la gasolina.'}
+            foto={fotos[FOTO_NIVEL[actual]]}
+            onFoto={b => nuevaFoto(FOTO_NIVEL[actual], b)}
+          />
+          {/* Mitad de abajo: nivel */}
+          <Medidor
+            opciones={actual === 'gasolina' ? GASOLINA : NIVELES}
+            valor={niveles[actual]}
+            compacto
+            fotoLista={!!fotos[FOTO_NIVEL[actual]]}
+            ayuda="Marca el nivel que ves."
+            onCambio={v => { setNiveles(n => ({ ...n, [actual]: v })); guardarBorrador({ [actual]: v }) }}
+            onContinuar={siguiente}
+          />
+        </div>
       )}
 
       {actual === 'km' && (
@@ -985,6 +996,107 @@ function Camara({ fotos, onFoto, onListo }: { fotos: Record<string, EstadoFoto>;
   )
 }
 
+
+// ------------------------------------------------------------
+// FOTO DEL NIVEL: visor chico arriba de la barra de nivel.
+// Toma la foto, se queda la vista previa y puede repetirla.
+// ------------------------------------------------------------
+function FotoNivel({ titulo, ayuda, foto, onFoto }: { titulo: string; ayuda: string; foto?: EstadoFoto; onFoto: (b: Blob) => void }) {
+  const video = useRef<HTMLVideoElement>(null)
+  const flujo = useRef<MediaStream | null>(null)
+  const inputRespaldo = useRef<HTMLInputElement>(null)
+  const [repetir, setRepetir] = useState(false)
+  const [lista, setLista] = useState(false)
+  const [sinCamara, setSinCamara] = useState(false)
+  const [destello, setDestello] = useState(false)
+  const verVisor = !foto || repetir
+
+  useEffect(() => {
+    if (!verVisor) return
+    let cancelado = false
+    setLista(false)
+    ;(async () => {
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false,
+        })
+        if (cancelado) { s.getTracks().forEach(t => t.stop()); return }
+        flujo.current = s
+        if (video.current) { video.current.srcObject = s; await video.current.play().catch(() => {}) }
+        setLista(true)
+      } catch { setSinCamara(true) }
+    })()
+    return () => { cancelado = true; flujo.current?.getTracks().forEach(t => t.stop()); flujo.current = null }
+  }, [verVisor])
+
+  function tomar() {
+    const v = video.current
+    if (!v || !v.videoWidth) return
+    const escala = Math.min(1, 1600 / Math.max(v.videoWidth, v.videoHeight))
+    const c = document.createElement('canvas')
+    c.width = Math.round(v.videoWidth * escala); c.height = Math.round(v.videoHeight * escala)
+    c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height)
+    c.toBlob(b => { if (b) { onFoto(b); setRepetir(false) } }, 'image/jpeg', 0.75)
+    setDestello(true); vibrar(25); setTimeout(() => setDestello(false), 160)
+  }
+  async function alElegirArchivo(e: React.ChangeEvent<HTMLInputElement>) {
+    const archivo = e.target.files?.[0]
+    e.target.value = ''
+    if (!archivo) return
+    onFoto(await comprimirFoto(archivo)); setRepetir(false)
+  }
+
+  return (
+    <div>
+      <div className="relative rounded-2xl overflow-hidden bg-[#0E1A2B] h-[34vh] min-h-[220px]">
+        {verVisor && !sinCamara && <video ref={video} playsInline muted className="absolute inset-0 w-full h-full object-cover" />}
+        {verVisor && !lista && !sinCamara && <p className="absolute inset-0 flex items-center justify-center text-white/70">Abriendo cámara…</p>}
+        {verVisor && sinCamara && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-white/80 p-5 text-center">
+            <Icono n="camara" className="w-9 h-9 mb-2" />
+            <p className="text-sm">No se pudo abrir la cámara aquí. Usa el botón para tomar la foto con la cámara del teléfono.</p>
+          </div>
+        )}
+        {!verVisor && foto && (
+          foto.vista
+            ? <img src={foto.vista} alt="" className="absolute inset-0 w-full h-full object-cover" />
+            : <div className="absolute inset-0 flex items-center justify-center text-white"><Icono n="palomita" className="w-10 h-10" grosor={2.5} /></div>
+        )}
+        <div className="absolute top-0 inset-x-0 p-3 bg-gradient-to-b from-black/60 to-transparent text-white">
+          <p className="font-bold">{titulo}</p>
+          {verVisor && <p className="text-sm text-white/85">{ayuda}</p>}
+        </div>
+        {destello && <div className="absolute inset-0 bg-white/80" />}
+        {/* Botón dentro del visor */}
+        <div className="absolute bottom-3 inset-x-0 flex justify-center">
+          {verVisor && !sinCamara && (
+            <button onClick={tomar} disabled={!lista} aria-label="Tomar foto"
+              className="w-16 h-16 rounded-full border-4 border-white p-1 active:scale-95 transition disabled:opacity-40">
+              <span className="block w-full h-full rounded-full bg-white" />
+            </button>
+          )}
+          {verVisor && sinCamara && (
+            <>
+              <input ref={inputRespaldo} type="file" accept="image/*" capture="environment" className="hidden" onChange={alElegirArchivo} />
+              <button onClick={() => inputRespaldo.current?.click()} className="px-5 h-11 rounded-xl bg-white text-[#1F3F66] font-semibold flex items-center gap-2">
+                <Icono n="camara" /> Tomar foto
+              </button>
+            </>
+          )}
+          {!verVisor && (
+            <button onClick={() => setRepetir(true)} className="px-4 h-10 rounded-xl bg-white/90 text-[#1F3F66] text-sm font-semibold flex items-center gap-2">
+              <Icono n="camara" className="w-4 h-4" /> Repetir foto
+            </button>
+          )}
+        </div>
+        {foto?.estado === 'error' && !verVisor && (
+          <span className="absolute top-3 right-3 bg-[#D9272D] text-white text-xs font-semibold px-2 py-1 rounded-md">No se subió, se reintenta al enviar</span>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // Camioneta vista desde arriba, con el lado que toca marcado en rojo
 function DibujoCamioneta({ lado }: { lado: string }) {
   const r = '#D9272D', n = '#1F3F66'
@@ -1006,10 +1118,11 @@ function DibujoCamioneta({ lado }: { lado: string }) {
 // (Lleno · 3/4 · 1/2 · 1/4 · Bajo). Se desliza con el dedo
 // o se toca directo la marca.
 // ------------------------------------------------------------
-function Medidor({ opciones, valor, ayuda, onCambio, onContinuar }: {
+function Medidor({ opciones, valor, ayuda, onCambio, onContinuar, compacto, fotoLista = true }: {
   opciones: { valor: string; texto: string }[]; valor: string; ayuda: string
-  onCambio: (v: string) => void; onContinuar: () => void
+  onCambio: (v: string) => void; onContinuar: () => void; compacto?: boolean; fotoLista?: boolean
 }) {
+  const alto = compacto ? 'h-[190px]' : 'h-[300px]'
   const pista = useRef<HTMLDivElement>(null)
   const arrastrando = useRef(false)
   const n = opciones.length
@@ -1026,11 +1139,11 @@ function Medidor({ opciones, valor, ayuda, onCambio, onContinuar }: {
 
   return (
     <div>
-      <p className="text-[#4A5A70] mb-5">{ayuda} Desliza la barra hasta el nivel.</p>
+      <p className={`text-[#4A5A70] ${compacto ? 'mb-3 mt-4 text-sm' : 'mb-5'}`}>{ayuda} Desliza la barra hasta el nivel.</p>
       <div className="flex items-stretch justify-center gap-5 select-none">
         {/* Barra */}
         <div ref={pista}
-          className="relative w-24 h-[300px] rounded-2xl bg-[#EEF1F5] border border-[#D5DCE6] touch-none cursor-pointer"
+          className={`relative w-24 ${alto} rounded-2xl bg-[#EEF1F5] border border-[#D5DCE6] touch-none cursor-pointer`}
           onPointerDown={e => { arrastrando.current = true; e.currentTarget.setPointerCapture?.(e.pointerId); elegirPorY(e.clientY) }}
           onPointerMove={e => { if (arrastrando.current) elegirPorY(e.clientY) }}
           onPointerUp={() => { arrastrando.current = false }}
@@ -1058,7 +1171,7 @@ function Medidor({ opciones, valor, ayuda, onCambio, onContinuar }: {
           )}
         </div>
         {/* Etiquetas */}
-        <div className="relative h-[300px] w-28">
+        <div className={`relative ${alto} w-28`}>
           {opciones.map((o, i) => (
             <button key={o.valor} onClick={() => { vibrar(15); onCambio(o.valor) }}
               className={`absolute left-0 -translate-y-1/2 px-3 py-1.5 rounded-lg text-[17px] transition ${o.valor === valor ? 'bg-[#1F3F66] text-white font-bold' : 'text-[#4A5A70] font-medium'}`}
@@ -1068,8 +1181,8 @@ function Medidor({ opciones, valor, ayuda, onCambio, onContinuar }: {
           ))}
         </div>
       </div>
-      <button onClick={onContinuar} disabled={idx < 0} className={`${BTN_PRI} mt-8`}>
-        {idx < 0 ? 'Elige el nivel' : `Confirmar: ${opciones[idx].texto}`}
+      <button onClick={onContinuar} disabled={idx < 0 || !fotoLista} className={`${BTN_PRI} ${compacto ? 'mt-5' : 'mt-8'}`}>
+        {!fotoLista ? 'Falta la foto' : idx < 0 ? 'Elige el nivel' : `Confirmar: ${opciones[idx].texto}`}
       </button>
     </div>
   )

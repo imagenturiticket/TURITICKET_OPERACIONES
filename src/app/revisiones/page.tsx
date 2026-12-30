@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { ordenarOperadores } from '@/lib/operadores'
-import { FOTOS, textoNivel, alertaNivel, hoyLocal, huellaPin, urlArchivo } from '@/lib/revision'
+import { FOTOS, FOTO_NIVEL, textoNivel, alertaNivel, hoyLocal, huellaPin, urlArchivo } from '@/lib/revision'
 
 const colorAlerta = { ok: 'bg-green-100 text-green-700', amarillo: 'bg-yellow-100 text-yellow-700', rojo: 'bg-red-100 text-red-700' }
 const colorNivel = (v?: string) => colorAlerta[alertaNivel(v)]
@@ -178,9 +178,9 @@ export default function Revisiones() {
                         <>
                           <div className={`grid ${momento === 'salida' ? 'grid-cols-3 sm:grid-cols-5' : 'grid-cols-2'} gap-2`}>
                             <Dato titulo="Kilometraje" valor={r.kilometraje ? Number(r.kilometraje).toLocaleString('es-MX') : '—'} />
-                            {momento === 'salida' && <Dato titulo="Aceite" valor={textoNivel(r.aceite)} nivel={r.aceite} />}
-                            {momento === 'salida' && <Dato titulo="Anticongelante" valor={textoNivel(r.anticongelante)} nivel={r.anticongelante} />}
-                            {momento === 'salida' && <Dato titulo="Gasolina" valor={textoNivel(r.gasolina)} nivel={r.gasolina} />}
+                            {momento === 'salida' && <Dato titulo="Aceite" valor={textoNivel(r.aceite)} nivel={r.aceite} foto={urlArchivo(supabase, r.fotos?.[FOTO_NIVEL.aceite])} onFoto={setFoto} />}
+                            {momento === 'salida' && <Dato titulo="Anticongelante" valor={textoNivel(r.anticongelante)} nivel={r.anticongelante} foto={urlArchivo(supabase, r.fotos?.[FOTO_NIVEL.anticongelante])} onFoto={setFoto} />}
+                            {momento === 'salida' && <Dato titulo="Gasolina" valor={textoNivel(r.gasolina)} nivel={r.gasolina} foto={urlArchivo(supabase, r.fotos?.[FOTO_NIVEL.gasolina])} onFoto={setFoto} />}
                             <Dato titulo="Unidad" valor={r.todo_bien === false ? 'Reportó algo' : 'Todo bien'} alerta={r.todo_bien === false} />
                           </div>
                           {(r.audio || r.nota) && (
@@ -227,13 +227,18 @@ export default function Revisiones() {
   )
 }
 
-function Dato({ titulo, valor, nivel, alerta }: { titulo: string; valor: string; nivel?: string; alerta?: boolean }) {
+function Dato({ titulo, valor, nivel, alerta, foto, onFoto }: { titulo: string; valor: string; nivel?: string; alerta?: boolean; foto?: string | null; onFoto?: (f: { url: string; titulo: string }) => void }) {
   const a = alerta ? 'rojo' : nivel ? alertaNivel(nivel) : 'ok'
   const c = a === 'rojo' ? 'border-red-200 bg-red-50 text-red-800' : a === 'amarillo' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-[#E3E8EF] bg-[#F7F9FB] text-[#14213D]'
   return (
     <div className={`rounded-lg border px-3 py-2 ${c}`}>
       <p className="text-[11px] text-[#6B7A90] leading-none mb-1">{titulo}</p>
       <p className="text-base font-bold leading-tight">{valor}</p>
+      {foto && (
+        <img src={foto} alt={titulo} loading="lazy" onClick={() => onFoto?.({ url: foto, titulo: `${titulo}: ${valor}` })}
+          onError={e => { e.currentTarget.style.display = 'none' }}
+          className="mt-2 w-full aspect-[4/3] object-cover rounded-md cursor-zoom-in bg-[#F1F4F8]" />
+      )}
     </div>
   )
 }
