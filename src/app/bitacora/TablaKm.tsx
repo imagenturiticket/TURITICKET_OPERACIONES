@@ -165,10 +165,10 @@ export default function TablaKm({ supabase, unidades, kmRegistros, registros, on
                         <span className={baja ? 'line-through' : ''}>{u.nombre}</span>
                       </button>
                     </td>
-                    <td className="px-1 py-1"><Celda valor={s.anio} mostrar={s.anio || '—'} tipo="number" ancho="w-20" tachado={baja} onGuardar={v => guardarServ(u.id, { anio: v ? parseInt(v, 10) : null })} /></td>
+                    <td className={`px-3 py-1.5 text-right tabular-nums text-[#4A5A70] ${baja ? 'line-through' : ''}`}>{s.anio || '—'}</td>
                     <td className="px-1 py-1 border-l border-[#EEF1F5]"><Celda valor={kmActual} mostrar={num(kmActual)} tipo="number" fuerte tachado={baja} onGuardar={v => nuevoKm(u.id, v)} /></td>
-                    <td className="px-1 py-1">
-                      <Celda valor={ultimo?.fecha} mostrar={<span className={kmViejo && !baja ? 'text-[#B45309]' : ''} title={kmViejo ? 'Hace más de una semana' : ''}>{fechaCorta(ultimo?.fecha)}</span>}
+                    <td className={`px-1 py-1 ${baja ? '' : 'bg-[#E3F2E8]'}`}>
+                      <Celda valor={ultimo?.fecha} mostrar={<span title={kmViejo ? 'Hace más de una semana' : ''}>{fechaCorta(ultimo?.fecha)}</span>}
                         tipo="date" ancho="w-36" tachado={baja} onGuardar={v => cambiarFechaKm(ultimo, v)} />
                     </td>
                     <td className="px-1 py-1 border-l border-[#EEF1F5]"><Celda valor={s.servicio} mostrar={s.servicio || '—'} tachado={baja} onGuardar={v => guardarServ(u.id, { servicio: v || null })} /></td>
