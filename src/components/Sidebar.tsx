@@ -48,13 +48,26 @@ export default function Sidebar() {
   // Permite reiniciar el contador desde el botón "Seguir conectado"
   const reiniciarRef = useRef<() => void>(() => {})
 
+  // El menú vive en toda la app (también en /login), así que no basta con revisar
+  // una vez al abrir: se actualiza solo cada que alguien entra o sale.
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      const email = data?.user?.email?.toLowerCase() || ''
+    let vigente = true
+    const poner = (correo?: string | null) => {
+      if (!vigente) return
+      const email = correo?.toLowerCase() || ''
       setUsuario(email || null)
       setAdmin(esAdmin(email))
       setCargando(false)
+    }
+    let cambio = false
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((evento, sesion) => {
+      if (evento === 'SIGNED_IN' || evento === 'SIGNED_OUT') {
+        cambio = true
+        poner(sesion?.user?.email)
+      }
     })
+    supabase.auth.getUser().then(({ data }) => { if (!cambio) poner(data?.user?.email) })
+    return () => { vigente = false; subscription.unsubscribe() }
   }, [supabase])
 
   const cerrarSesion = useCallback(async () => {

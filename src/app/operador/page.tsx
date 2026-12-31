@@ -18,6 +18,7 @@ import {
   mensajeVoyLlegando, mensajeYaLlegue, linkWhatsApp, telefonoLlamada, estaPagado, totalPax, type Pasajero,
 } from '@/lib/manifiesto'
 import { clavePasajero, horaBonita } from '@/lib/transbordo'
+import { useAutoActualizar, compararDia, type Cambio, type Dia } from '@/lib/cambios'
 
 const CLAVE_SESION = 'tt-operador-sesion'
 type Sesion = { id: string; nombre: string; huella: string }
@@ -218,16 +219,22 @@ function notaLimpia(nota?: string) {
 }
 
 function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; onSalir: () => void }) {
-  const hoy = hoyLocal()
+  const [hoy, setHoy] = useState(hoyLocal())
   const [asigs, setAsigs] = useState<any[]>([])
   const [revs, setRevs] = useState<any[]>([])
   const [mans, setMans] = useState<any[]>([])
   const [tbs, setTbs] = useState<any[]>([])
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState(false)
+  const [cambios, setCambios] = useState<Cambio[]>([])
+  const [hora, setHora] = useState('')          // última vez que se actualizó bien
+  const [sinSenal, setSinSenal] = useState(false)
+  const anterior = useRef<{ fecha: string; dia: Dia } | null>(null)
+  const turno = useRef({ n: 0, desde: 0 })     // para que una carga lenta no pise a una más nueva
   const [revision, setRevision] = useState<null | { momento: 'salida' | 'regreso'; grupo: any }>(null)
   const [omitir, setOmitir] = useState<null | { momento: 'salida' | 'regreso'; grupo: any }>(null)
 
+  // callada = actualización automática: no borra la pantalla y, si falla, deja lo que ya se veía
   // El servicio del día se ve a partir de las 2 a. m. (por si hay cambios de última hora)
   const [temprano, setTemprano] = useState(() => new Date().getHours() < HORA_VISIBLE)
   useEffect(() => {
@@ -236,41 +243,69 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
     return () => clearInterval(t)
   }, [temprano]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function cargar() {
-    if (new Date().getHours() < HORA_VISIBLE) { setTemprano(true); setAsigs([]); setCargando(false); return }
-    setTemprano(false)
-    setCargando(true); setErrorCarga(false)
-    const [a, r] = await Promise.all([
-      supabase.from('asignaciones').select('*, unidades(nombre)').eq('fecha', hoy).eq('operador_id', sesion.id).order('hora_inicio'),
-      supabase.from('revisiones_unidad').select('*').eq('fecha', hoy).eq('operador_id', sesion.id),
-    ])
-    if (a.error) setErrorCarga(true)
-    setAsigs(a.data || []); setRevs(r.data || [])
-    const ids = (a.data || []).map((x: any) => x.id)
-    if (ids.length) {
-      const [m, t1, t2] = await Promise.all([
-        supabase.from('manifiestos').select('*').in('asignacion_id', ids),
-        supabase.from('transbordos').select('*').in('recoge_id', ids),
-        supabase.from('transbordos').select('*').in('entrega_a_id', ids),
-      ])
-      setMans(m.data || [])
-      // Tour en 2 camionetas: datos del compañero y de sus pasajeros
-      const lista = [...(t1.data || []), ...(t2.data || [])]
-      const otros = [...new Set(lista.map((t: any) => ids.includes(t.recoge_id) ? t.entrega_a_id : t.recoge_id))]
-      if (otros.length) {
-        const [oa, om] = await Promise.all([
-          supabase.from('asignaciones').select('id, operadores(nombre), unidades(nombre)').in('id', otros),
-          supabase.from('manifiestos').select('asignacion_id, pasajeros').in('asignacion_id', otros),
-        ])
-        setTbs(lista.map((t: any) => {
-          const otroId = ids.includes(t.recoge_id) ? t.entrega_a_id : t.recoge_id
-          return { ...t, otra: (oa.data || []).find((x: any) => x.id === otroId), otroMan: (om.data || []).find((x: any) => x.asignacion_id === otroId) }
-        }))
-      } else setTbs([])
+  async function cargar(callada = false) {
+    if (new Date().getHours() < HORA_VISIBLE) {
+      setTemprano(true); setAsigs([]); setMans([]); setTbs([]); setCambios([]); anterior.current = null; setCargando(false); return
     }
-    setCargando(false)
+    setTemprano(false)
+    if (callada && Date.now() - turno.current.desde < 20000) return // ya hay una en camino
+    const n = turno.current.n + 1
+    turno.current = { n, desde: Date.now() }
+    if (!callada) { setCargando(true); setErrorCarga(false) }
+    const fecha = hoyLocal()
+    try {
+      const [a, r] = await Promise.all([
+        supabase.from('asignaciones').select('*, unidades(nombre)').eq('fecha', fecha).eq('operador_id', sesion.id).order('hora_inicio'),
+        supabase.from('revisiones_unidad').select('*').eq('fecha', fecha).eq('operador_id', sesion.id),
+      ])
+      if (a.error || r.error) throw a.error || r.error
+      const ids = (a.data || []).map((x: any) => x.id)
+      let lista: any[] = []
+      let transb: any[] = []
+      if (ids.length) {
+        const [m, t1, t2] = await Promise.all([
+          supabase.from('manifiestos').select('*').in('asignacion_id', ids),
+          supabase.from('transbordos').select('*').in('recoge_id', ids),
+          supabase.from('transbordos').select('*').in('entrega_a_id', ids),
+        ])
+        if (m.error) throw m.error
+        lista = m.data || []
+        // Tour en 2 camionetas: datos del compañero y de sus pasajeros
+        const tl = [...(t1.data || []), ...(t2.data || [])]
+        const otros = [...new Set(tl.map((t: any) => ids.includes(t.recoge_id) ? t.entrega_a_id : t.recoge_id))]
+        if (otros.length) {
+          const [oa, om] = await Promise.all([
+            supabase.from('asignaciones').select('id, operadores(nombre), unidades(nombre)').in('id', otros),
+            supabase.from('manifiestos').select('asignacion_id, pasajeros').in('asignacion_id', otros),
+          ])
+          transb = tl.map((t: any) => {
+            const otroId = ids.includes(t.recoge_id) ? t.entrega_a_id : t.recoge_id
+            return { ...t, otra: (oa.data || []).find((x: any) => x.id === otroId), otroMan: (om.data || []).find((x: any) => x.asignacion_id === otroId) }
+          })
+        }
+      }
+      if (turno.current.n !== n) return
+      const dia: Dia = { asigs: a.data || [], mans: lista }
+      const previo = anterior.current
+      if (previo && previo.fecha === fecha) {
+        const nuevos = compararDia(previo.dia, dia)
+        if (nuevos.length) { setCambios(c => [...c, ...nuevos]); vibrar(200) }
+      } else setCambios([])
+      anterior.current = { fecha, dia }
+      setHoy(fecha); setAsigs(dia.asigs); setRevs(r.data || []); setMans(dia.mans); setTbs(transb)
+      setHora(new Date().toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }))
+      setSinSenal(false); setErrorCarga(false)
+    } catch {
+      if (turno.current.n !== n) return
+      if (anterior.current?.fecha === fecha) setSinSenal(true)
+      else setErrorCarga(true)
+    } finally {
+      if (turno.current.n === n) { turno.current.desde = 0; setCargando(false) }
+    }
   }
   useEffect(() => { cargar() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // Se detiene mientras hace la revisión, para no moverle nada
+  useAutoActualizar(() => cargar(true), !revision && !omitir)
 
   // Un grupo por unidad: la revisión es de la camioneta, no de cada servicio
   const grupos: any[] = []
@@ -285,6 +320,13 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
   const fechaBonita = fechaTxt.charAt(0).toUpperCase() + fechaTxt.slice(1)
   const h = new Date().getHours()
   const saludo = h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'
+
+  // Con el sobre cerrado (sin revisión de salida) no se muestran nombres de pasajeros
+  const avisos = [...new Set(cambios.map(c => {
+    const a = asigs.find(x => x.id === c.asignacionId)
+    const abierto = hoy < BLOQUEO_DESDE || (!!a && revs.some(r => r.momento === 'salida' && r.unidad_id === a.unidad_id))
+    return abierto ? c.detalle : c.general
+  }))]
 
   if (revision) return (
     <Revision supabase={supabase} sesion={sesion} momento={revision.momento} grupo={revision.grupo} hoy={hoy}
@@ -301,6 +343,24 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
     <Pantalla barra={salirBtn}>
       <p className="text-sm text-[#6B7A90]">{fechaBonita}</p>
       <h1 className="text-2xl font-bold tracking-tight">{saludo}, {sesion.nombre}</h1>
+      {hora && !errorCarga && (
+        <div className="flex items-center justify-between gap-2 mt-1 text-sm">
+          <span className={sinSenal ? 'text-[#B3191F] font-medium' : 'text-[#6B7A90]'}>
+            {sinSenal ? `Sin internet. Ves los datos de las ${hora}` : `Actualizado ${hora}`}
+          </span>
+          <button onClick={() => cargar(true)} className="flex items-center gap-1 text-[#1F3F66] font-semibold py-1 px-1">
+            <Icono n="repetir" className="w-4 h-4" /> Actualizar
+          </button>
+        </div>
+      )}
+
+      {!!avisos.length && (
+        <div role="status" className="mt-4 rounded-2xl border-2 border-[#D9272D] bg-[#FDECEC] p-4 text-[#8E1418]">
+          <p className="font-bold flex items-center gap-2"><Icono n="alerta" className="w-5 h-5 shrink-0" /> Hubo cambios en tu servicio</p>
+          <ul className="mt-2 space-y-1 list-disc pl-5">{avisos.map(t => <li key={t}>{t}</li>)}</ul>
+          <button onClick={() => setCambios([])} className="mt-3 w-full h-11 rounded-xl bg-[#D9272D] text-white font-semibold active:opacity-90">Entendido</button>
+        </div>
+      )}
 
       {temprano && (
         <div className={`${TARJETA} p-6 mt-6 text-center`}>
@@ -313,14 +373,14 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
       {!cargando && errorCarga && (
         <div className={`${TARJETA} p-5 mt-6 text-center`}>
           <p className="font-medium">No se pudo cargar. Revisa tu internet.</p>
-          <button onClick={cargar} className={`${BTN_PRI} mt-4`}>Reintentar</button>
+          <button onClick={() => cargar()} className={`${BTN_PRI} mt-4`}>Reintentar</button>
         </div>
       )}
       {!temprano && !cargando && !errorCarga && !grupos.length && (
         <div className={`${TARJETA} p-6 mt-6 text-center`}>
           <p className="text-lg font-semibold">Hoy no tienes servicios asignados</p>
           <p className="text-[#6B7A90] mt-1">Si crees que es un error, avisa a oficina.</p>
-          <button onClick={cargar} className={`${BTN_SEC} mt-4`}>Actualizar</button>
+          <button onClick={() => cargar()} className={`${BTN_SEC} mt-4`}>Actualizar</button>
         </div>
       )}
 

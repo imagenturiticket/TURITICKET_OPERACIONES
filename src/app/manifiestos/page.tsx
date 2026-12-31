@@ -8,8 +8,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { hoyLocal, subirArchivo, slug } from '@/lib/revision'
-import { leerPdfManifiesto, estaPagado, type Pasajero } from '@/lib/manifiesto'
+import { leerPdfManifiesto, estaPagado, totalPax, type Pasajero } from '@/lib/manifiesto'
 import { clavePasajero, companeros, horaBonita, type Transbordo } from '@/lib/transbordo'
+import { useAutoActualizar } from '@/lib/cambios'
 
 const sinAcentos = (t: string) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const CAMPOS: { k: keyof Pasajero; t: string; w: string }[] = [
@@ -40,18 +41,23 @@ export default function Manifiestos() {
   const input = useRef<HTMLInputElement>(null)
   const unidades = useRef<any[]>([])
 
-  async function cargar() {
+  const fechaActual = useRef(fecha)
+  async function cargar(callada = false) {
+    fechaActual.current = fecha
     const [a, m, u] = await Promise.all([
       supabase.from('asignaciones').select('id, fecha, tipo, destino, operador_id, unidad_id, hora_inicio, operadores(nombre), unidades(nombre)').eq('fecha', fecha).order('hora_inicio'),
       supabase.from('manifiestos').select('*').eq('fecha', fecha),
       supabase.from('unidades').select('id, nombre'),
     ])
+    if (fechaActual.current !== fecha) return // ya cambió de día mientras cargaba
+    if (callada && (a.error || m.error || u.error)) return // sin internet: se queda lo que ya se veía
     setAsigs(a.data || []); setMans(m.data || []); unidades.current = u.data || []
     const t = await supabase.from('transbordos').select('*').eq('fecha', fecha)
     setTbs(t.data || [])
     if (m.error) setAviso(m.error.message.includes('manifiestos') ? 'Falta correr el SQL nuevo en Supabase (sql/2026-12-21_revisiones_operadores.sql).' : m.error.message)
   }
   useEffect(() => { cargar() }, [fecha]) // eslint-disable-line react-hooks/exhaustive-deps
+  useAutoActualizar(() => cargar(true))
 
   async function alElegir(e: React.ChangeEvent<HTMLInputElement>) {
     const archivos = Array.from(e.target.files || [])
@@ -111,6 +117,8 @@ export default function Manifiestos() {
     await supabase.from('manifiestos').delete().eq('id', m.id)
     cargar()
   }
+
+  const locales = mans.filter(esLocal).sort((a, b) => horaDe(a).localeCompare(horaDe(b)))
 
   return (
     <div className="min-h-screen bg-[#F5F7FA] text-[#14213D] p-4 md:p-6">
@@ -183,9 +191,9 @@ export default function Manifiestos() {
           <button onClick={() => { const d = new Date(); d.setDate(d.getDate() + 1); setFecha(hoyLocal(d)) }} className="bg-[#F1F4F8] hover:bg-[#E3E8EF] px-3 py-2 rounded-lg text-sm">Mañana</button>
         </div>
 
-        {/* Avisos de la sincronización con la app de oficina (10 pm) */}
+        {/* Avisos de la sincronización con la app de oficina */}
         {(() => {
-          const avisos = mans.map(m => ({ m, i: infoOficina(m) })).filter(x => x.i && x.i.estado !== 'ok')
+          const avisos = mans.map(m => ({ m, i: infoOficina(m) })).filter(x => x.i && x.i.estado !== 'ok' && !esLocal(x.m))
           if (!avisos.length) return null
           return (
             <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
@@ -251,26 +259,43 @@ export default function Manifiestos() {
                   <PanelTransbordo supabase={supabase} asig={a} comps={comps} manifiesto={m} actual={recibe}
                     onListo={() => { setEditTb(null); cargar() }} onCancelar={() => setEditTb(null)} />
                 )}
-                {m && abierto === m.id && (
-                  <div className="mt-3 text-sm text-[#4A5A70] space-y-1">
-                    <p className="text-[#6B7A90]">{m.tour}</p>
-                    {(m.pasajeros || []).map((p: Pasajero, i: number) => (
-                      <p key={i}>{i + 1}. <b>{p.nombre}</b> · {p.hotel} · {p.telefono} · {p.pickup} · {p.pax} · <span className={estaPagado(p.saldo) ? 'text-green-600' : 'text-red-600'}>{p.saldo}</span></p>
-                    ))}
-                  </div>
-                )}
+                {m && abierto === m.id && <ListaPasajeros m={m} />}
               </div>
             )
           })}
-          {mans.filter(m => !m.asignacion_id).map(m => (
+          {mans.filter(m => !m.asignacion_id && !esLocal(m)).map(m => (
             <div key={m.id} className="bg-white border border-dashed border-[#C9D3E0] rounded-lg px-4 py-3">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="text-sm"><b>{m.tour}</b> · {m.unidad_texto || 'sin unidad'} · {m.operador_texto || 'sin operador'}</span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-[#E3E8EF] text-[#1E2B45]">Sin asignación en Operaciones · {m.pasajeros?.length || 0} pasajeros</span>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-[#E3E8EF] text-[#1E2B45]">Sin asignación en Operaciones · {cuantos(m)}</span>
+                <button onClick={() => setAbierto(abierto === m.id ? null : m.id)} className="text-sm text-[#1F3F66]">{abierto === m.id ? 'Ocultar' : 'Ver'}</button>
               </div>
+              {abierto === m.id && <ListaPasajeros m={m} />}
             </div>
           ))}
         </div>
+
+        {/* Locales: solo los ve oficina; no se ligan a ningún operador */}
+        {!!locales.length && (
+          <>
+            <div className="flex flex-wrap items-baseline gap-x-3 mt-8 mb-3">
+              <h2 className="text-lg font-semibold">Tours locales</h2>
+              <p className="text-sm text-[#6B7A90]">Solo los ve oficina; no le aparecen al operador.</p>
+            </div>
+            <div className="space-y-2">
+              {locales.map(m => (
+                <div key={m.id} className="bg-white border border-[#E3E8EF] rounded-lg px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-sm font-semibold">{m.tour}</span>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-[#E8EEF6] text-[#1F3F66]">{cuantos(m)}</span>
+                    <button onClick={() => setAbierto(abierto === m.id ? null : m.id)} className="text-sm text-[#1F3F66]">{abierto === m.id ? 'Ocultar' : 'Ver'}</button>
+                  </div>
+                  {abierto === m.id && <ListaPasajeros m={m} />}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </div>
     </div>
   )
@@ -355,6 +380,29 @@ function PanelTransbordo({ supabase, asig, comps, manifiesto, actual, onListo, o
         <button onClick={onCancelar} className="bg-white border border-[#C9D3E0] px-4 py-2 rounded-lg text-sm">Cancelar</button>
         {actual && <button onClick={quitar} className="ml-auto text-sm text-[#8592A6] hover:text-red-700">Quitar transbordo</button>}
       </div>
+    </div>
+  )
+}
+
+/** Tour local que manda la integración con la bitácora: va sin asignación */
+function esLocal(m: any) { return !m.asignacion_id && infoOficina(m)?.tipo === 'local' }
+/** Hora del recorrido: "Mandinga · 15:00" o, si no viene en el nombre, la del detalle */
+function horaDe(m: any) {
+  const h = `${m.tour || ''} ${infoOficina(m)?.detalle || ''}`.match(/\b(\d{1,2}):(\d{2})\b/)
+  return h ? `${h[1].padStart(2, '0')}:${h[2]}` : '99'
+}
+function cuantos(m: any) {
+  const lista: Pasajero[] = m.pasajeros || []
+  const personas = lista.reduce((t, p) => t + totalPax(p.pax), 0)
+  return `${lista.length} ${lista.length === 1 ? 'reserva' : 'reservas'} · ${personas} ${personas === 1 ? 'persona' : 'personas'}`
+}
+function ListaPasajeros({ m }: { m: any }) {
+  return (
+    <div className="mt-3 text-sm text-[#4A5A70] space-y-1">
+      <p className="text-[#6B7A90]">{m.tour}</p>
+      {(m.pasajeros || []).map((p: Pasajero, i: number) => (
+        <p key={i}>{i + 1}. <b>{p.nombre}</b>{[p.hotel, p.telefono, p.pickup, p.pax].filter(Boolean).map((x, k) => <span key={k}> · {x}</span>)} · <span className={estaPagado(p.saldo) ? 'text-green-600' : 'text-red-600'}>{p.saldo}</span></p>
+      ))}
     </div>
   )
 }

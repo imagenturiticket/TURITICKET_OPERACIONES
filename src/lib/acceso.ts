@@ -36,12 +36,12 @@ export const ACCESO_ADMIN = [
 // ------------------------------------------------------------
 // RUTAS QUE VE CUALQUIERA CON SESIÓN INICIADA
 // (Michell, Mari, Gaby, Osmar y cualquier cuenta nueva)
+// Pendientes NO va aquí: solo lo ve administración (Zeus, 30 dic 2026)
 // ------------------------------------------------------------
 export const RUTAS_TODOS = [
   '/',            // Asignaciones
   '/historial',   // Historial
   '/bitacora',    // Bitácora de unidades
-  '/pendientes',  // Pendientes
   '/manifiestos', // Manifiestos de pasajeros (oficina también los sube)
 ]
 
