@@ -152,6 +152,9 @@ export default function TablaKm({ supabase, unidades, kmRegistros, registros, on
             <tbody>
               {visibles.map(({ u, s, ultimo, intervalo, kmActual, restantes, enBitacora, baja }) => {
                 const c = colorRestantes(baja ? null : restantes)
+                // Al día = lectura de hoy o de ayer
+                const ayer = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()
+                const alDia = !!ultimo?.fecha && ultimo.fecha.slice(0, 10) >= ayer
                 const kmViejo = ultimo?.fecha && (Date.now() - new Date(ultimo.fecha + 'T12:00:00').getTime()) > 8 * 864e5
                 return (
                   <tr key={u.id} className={`border-b border-[#EEF1F5] last:border-0 ${baja ? 'opacity-50' : 'hover:bg-[#FAFBFD]'}`}>
@@ -167,7 +170,7 @@ export default function TablaKm({ supabase, unidades, kmRegistros, registros, on
                     </td>
                     <td className={`px-3 py-1.5 text-right tabular-nums text-[#4A5A70] ${baja ? 'line-through' : ''}`}>{s.anio || '—'}</td>
                     <td className="px-1 py-1 border-l border-[#EEF1F5]"><Celda valor={kmActual} mostrar={num(kmActual)} tipo="number" fuerte tachado={baja} onGuardar={v => nuevoKm(u.id, v)} /></td>
-                    <td className={`px-1 py-1 ${baja ? '' : 'bg-[#E3F2E8]'}`}>
+                    <td className={`px-1 py-1 ${baja ? '' : alDia ? 'bg-[#D6EEDD]' : 'bg-[#F0F8F2]'}`}>
                       <Celda valor={ultimo?.fecha} mostrar={<span title={kmViejo ? 'Hace más de una semana' : ''}>{fechaCorta(ultimo?.fecha)}</span>}
                         tipo="date" ancho="w-36" tachado={baja} onGuardar={v => cambiarFechaKm(ultimo, v)} />
                     </td>
