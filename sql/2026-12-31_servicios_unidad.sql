@@ -21,14 +21,12 @@ drop policy if exists "servicios unidad todo" on servicios_unidad;
 create policy "servicios unidad todo" on servicios_unidad
   for all to anon, authenticated using (true) with check (true);
 
--- Datos de la hoja "Kms" (31-dic-2026). Teppe no viene en la hoja: se llena desde la app.
+-- Datos de la hoja "Kms" (31-dic-2026). Teppe, Hiace 1 y Hiace 2 ya no son de la empresa: quedan de baja y no se muestran.
 insert into servicios_unidad (unidad_id, anio, servicio, km_servicio, fecha_servicio, intervalo, baja, orden)
 select u.id, d.anio, d.servicio, d.km, d.fecha::date, d.intervalo, d.baja, d.orden
 from (values
   ('Avanza 1',   2026, '60,000',     62400,  '2026-12-11', 10000, false, 1),
   ('Avanza 2',   2026, '10,000',     9952,   '2026-12-11', 10000, false, 2),
-  ('Hiace 1',    2015, '350,000',    356532, '2026-05-06', 10000, true,  3),
-  ('Hiace 2',    2015, '380,000',    447384, '2025-12-04', 10000, true,  4),
   ('Urvan 1',    2023, '250,000',    267656, '2026-12-01', 10000, false, 5),
   ('Urvan 2',    2024, '150,000',    176925, '2026-12-22', 10000, false, 6),
   ('Sprinter 1', 2019, 'Serv. "A"',  173575, '2026-10-14', 25000, false, 7),
@@ -38,14 +36,16 @@ from (values
 join unidades u on u.nombre = d.nombre
 on conflict (unidad_id) do nothing;
 
+insert into servicios_unidad (unidad_id, baja)
+select id, true from unidades where nombre in ('Teppe', 'Hiace 1', 'Hiace 2')
+on conflict (unidad_id) do update set baja = true;
+
 -- Kilometraje: la hoja tiene lecturas más nuevas que la app en estas unidades
 insert into kilometraje_unidades (unidad_id, kilometraje, fecha, notas)
 select u.id, d.km, d.fecha::date, 'De la hoja Bitácoras unidades'
 from (values
   ('Avanza 1',   66307,  '2026-12-28'),
   ('Avanza 2',   11698,  '2026-12-28'),
-  ('Hiace 1',    359161, '2026-10-31'),
-  ('Hiace 2',    447501, '2026-04-08'),
   ('Sprinter 3', 111298, '2026-12-28')
 ) as d(nombre, km, fecha)
 join unidades u on u.nombre = d.nombre
