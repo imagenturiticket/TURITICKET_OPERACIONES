@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { createClient } from '@supabase/supabase-js'
+import TablaKm from './TablaKm'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -308,8 +309,8 @@ export default function Bitacora() {
 
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-semibold">Bitácora de Unidades</h1>
-            <p className="text-[#6B7A90] text-sm">Historial de mantenimiento y eventos</p>
+            <h1 className="text-2xl font-semibold">Bitácora / Kilómetros</h1>
+            <p className="text-[#6B7A90] text-sm">{vista === 'kilometros' ? 'Kilometraje y servicios de cada unidad' : 'Historial de mantenimiento y eventos'}</p>
           </div>
           <div className="flex gap-2">
             <button onClick={() => setVista('bitacora')}
@@ -417,95 +418,7 @@ export default function Bitacora() {
         {/* VISTA KILÓMETROS */}
         {vista === 'kilometros' && (
           <>
-            {/* Dashboard de unidades */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-6">
-              {dashboard.map(u => (
-                <div key={u.id} className={`bg-white rounded-xl p-4 border ${
-                  u.alerta === 'rojo' ? 'border-red-600' :
-                  u.alerta === 'naranja' ? 'border-orange-500' :
-                  u.alerta === 'amarillo' ? 'border-yellow-500' :
-                  'border-[#E3E8EF]'
-                }`}>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="font-semibold text-[#14213D]">{u.nombre}</span>
-                    {u.alerta === 'rojo' && <span className="text-xs bg-red-100 text-red-800 px-2 py-0.5 rounded-full">🔴 Urgente</span>}
-                    {u.alerta === 'naranja' && <span className="text-xs bg-orange-100 text-orange-800 px-2 py-0.5 rounded-full">🟠 Próximo</span>}
-                    {u.alerta === 'amarillo' && <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded-full">🟡 Atención</span>}
-                  </div>
-                  <div className="space-y-2 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-[#6B7A90]">Km actual</span>
-                      <span className="font-medium text-[#14213D]">{u.kmActual ? u.kmActual.toLocaleString() : '—'}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-[#6B7A90]">Último servicio</span>
-                      <span className="text-[#4A5A70] text-xs">{u.ultimoServicio ? `${u.ultimoServicio.kilometraje?.toLocaleString()} km` : '—'}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-[#6B7A90]">Próximo servicio</span>
-                      <span className="text-[#4A5A70] text-xs">{u.kmSiguiente ? `${u.kmSiguiente.toLocaleString()} km` : '—'}</span>
-                    </div>
-                    <div className="flex justify-between border-t border-[#E3E8EF] pt-2">
-                      <span className="text-[#6B7A90]">Km restantes</span>
-                      <span className={`font-bold ${
-                        u.alerta === 'rojo' ? 'text-red-600' :
-                        u.alerta === 'naranja' ? 'text-orange-600' :
-                        u.alerta === 'amarillo' ? 'text-yellow-600' :
-                        'text-green-600'
-                      }`}>
-                        {u.kmRestantes !== null ? u.kmRestantes.toLocaleString() : '—'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-[#6B7A90]">Intervalo</span>
-                      <span className="text-[#8592A6] text-xs">c/ {u.intervalo.toLocaleString()} km</span>
-                    </div>
-                    {u.ultimoKm && (
-                      <div className="text-xs text-[#9AA7B8] text-right">
-                        Actualizado: {formatFecha(u.ultimoKm.fecha)}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Formulario para registrar nuevo kilometraje */}
-            <div className="bg-white rounded-xl p-5 mb-6">
-              <h3 className="text-sm font-semibold text-[#4A5A70] mb-4">Registrar kilometraje</h3>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div>
-                  <label className="text-xs text-[#6B7A90] block mb-1">Unidad</label>
-                  <select value={kmForm.unidad_id} onChange={e => setKmForm({...kmForm, unidad_id: e.target.value})}
-                    className="w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]">
-                    <option value="">— Seleccionar —</option>
-                    {unidades.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs text-[#6B7A90] block mb-1">Kilometraje</label>
-                  <input type="number" placeholder="ej. 150000" value={kmForm.kilometraje}
-                    onChange={e => setKmForm({...kmForm, kilometraje: e.target.value})}
-                    className="w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]" />
-                </div>
-                <div>
-                  <label className="text-xs text-[#6B7A90] block mb-1">Fecha</label>
-                  <input type="date" value={kmForm.fecha}
-                    onChange={e => setKmForm({...kmForm, fecha: e.target.value})}
-                    className="w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]" />
-                </div>
-                <div>
-                  <label className="text-xs text-[#6B7A90] block mb-1">Notas</label>
-                  <input type="text" placeholder="Opcional" value={kmForm.notas}
-                    onChange={e => setKmForm({...kmForm, notas: e.target.value})}
-                    className="w-full bg-[#F1F4F8] border border-[#D5DCE6] rounded-lg px-3 py-2 text-sm text-[#14213D]" />
-                </div>
-              </div>
-              <button onClick={guardarKm} disabled={guardandoKm}
-                className="mt-4 bg-[#1F3F66] hover:bg-[#183252] px-5 py-2 rounded-lg text-sm font-medium disabled:opacity-50 text-white">
-                {guardandoKm ? 'Guardando...' : '💾 Guardar kilometraje'}
-              </button>
-            </div>
+            <TablaKm supabase={supabase} unidades={unidades} kmRegistros={kmRegistros} registros={registros} onCambio={cargar} />
 
             {/* Historial de kilometrajes */}
             <div className="bg-white rounded-xl overflow-hidden">

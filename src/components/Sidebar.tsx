@@ -23,7 +23,7 @@ const nav = [
   { href: '/importar',    icon: 'importar',     label: 'Importar datos' },
   { href: '/calculadora', icon: 'calculadora',  label: 'Calculadora'    },
   { href: '/vacaciones',  icon: 'vacaciones',   label: 'Vacaciones'     },
-  { href: '/bitacora',    icon: 'bitacora',     label: 'Bitácora'       },
+  { href: '/bitacora',    icon: 'bitacora',     label: 'Bitácora / Kilómetros' },
   { href: '/pendientes',  icon: 'pendientes',   label: 'Pendientes'     },
   { href: '/manifiestos', icon: 'manifiestos',  label: 'Manifiestos'    },
   { href: '/revisiones',  icon: 'revisiones',   label: 'Revisiones'     },
