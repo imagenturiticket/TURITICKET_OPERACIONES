@@ -22,6 +22,8 @@ import { clavePasajero, horaBonita } from '@/lib/transbordo'
 const CLAVE_SESION = 'tt-operador-sesion'
 type Sesion = { id: string; nombre: string; huella: string }
 
+const HORA_VISIBLE = 2   // a partir de esta hora el operador ve su servicio del día
+
 function leerLocal(clave: string) { try { return JSON.parse(localStorage.getItem(clave) || 'null') } catch { return null } }
 function guardarLocal(clave: string, v: any) { try { localStorage.setItem(clave, JSON.stringify(v)) } catch {} }
 function borrarLocal(clave: string) { try { localStorage.removeItem(clave) } catch {} }
@@ -226,7 +228,17 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
   const [revision, setRevision] = useState<null | { momento: 'salida' | 'regreso'; grupo: any }>(null)
   const [omitir, setOmitir] = useState<null | { momento: 'salida' | 'regreso'; grupo: any }>(null)
 
+  // El servicio del día se ve a partir de las 2 a. m. (por si hay cambios de última hora)
+  const [temprano, setTemprano] = useState(() => new Date().getHours() < HORA_VISIBLE)
+  useEffect(() => {
+    if (!temprano) return
+    const t = setInterval(() => { if (new Date().getHours() >= HORA_VISIBLE) { setTemprano(false); cargar() } }, 60000)
+    return () => clearInterval(t)
+  }, [temprano]) // eslint-disable-line react-hooks/exhaustive-deps
+
   async function cargar() {
+    if (new Date().getHours() < HORA_VISIBLE) { setTemprano(true); setAsigs([]); setCargando(false); return }
+    setTemprano(false)
     setCargando(true); setErrorCarga(false)
     const [a, r] = await Promise.all([
       supabase.from('asignaciones').select('*, unidades(nombre)').eq('fecha', hoy).eq('operador_id', sesion.id).order('hora_inicio'),
@@ -290,14 +302,21 @@ function MiDia({ supabase, sesion, onSalir }: { supabase: any; sesion: Sesion; o
       <p className="text-sm text-[#6B7A90]">{fechaBonita}</p>
       <h1 className="text-2xl font-bold tracking-tight">{saludo}, {sesion.nombre}</h1>
 
-      {cargando && <p className="text-[#6B7A90] mt-10">Cargando tu día…</p>}
+      {temprano && (
+        <div className={`${TARJETA} p-6 mt-6 text-center`}>
+          <span className="w-12 h-12 rounded-full bg-[#E8EEF6] text-[#1F3F66] inline-flex items-center justify-center"><Icono n="reloj" className="w-6 h-6" /></span>
+          <p className="text-lg font-semibold mt-3">Tu servicio de hoy aparece a las 2:00 a. m.</p>
+          <p className="text-[#6B7A90] mt-1">Vuelve a abrir la app más tarde. Descansa.</p>
+        </div>
+      )}
+      {!temprano && cargando && <p className="text-[#6B7A90] mt-10">Cargando tu día…</p>}
       {!cargando && errorCarga && (
         <div className={`${TARJETA} p-5 mt-6 text-center`}>
           <p className="font-medium">No se pudo cargar. Revisa tu internet.</p>
           <button onClick={cargar} className={`${BTN_PRI} mt-4`}>Reintentar</button>
         </div>
       )}
-      {!cargando && !errorCarga && !grupos.length && (
+      {!temprano && !cargando && !errorCarga && !grupos.length && (
         <div className={`${TARJETA} p-6 mt-6 text-center`}>
           <p className="text-lg font-semibold">Hoy no tienes servicios asignados</p>
           <p className="text-[#6B7A90] mt-1">Si crees que es un error, avisa a oficina.</p>
